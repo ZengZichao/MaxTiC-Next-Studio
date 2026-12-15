@@ -1,0 +1,1818 @@
+diff --git a/src/maxtic_studio/i18n.py b/src/maxtic_studio/i18n.py
+index ad3dd5b..2a87f73 100644
+--- a/src/maxtic_studio/i18n.py
++++ b/src/maxtic_studio/i18n.py
+@@ -54,7 +54,10 @@ _ZH: Dict[str, str] = {
+     "species_tree": "物种树",
+     "species_tree_filter": "Newick 树文件 (*.tree *.nwk *.newick *.tre);;所有文件 (*)",
+     "constraints": "约束",
+-    "constraints_filter": "约束文件 (*.tsv *.txt *.csv);;所有文件 (*)",
++    # 上游输出格式也要能选：ALE 的 .uml_rec、RANGER/ARTra/ecceTERA 的 .xml、官方示例的 .tgz/.gz
++    "constraints_filter": (
++        "约束文件 (*.tsv *.txt *.csv *.uml_rec *.xml *.tgz *.tar.gz *.gz);;所有文件 (*)"
++    ),
+     "button_browse": "浏览…",
+     "button_add": "+ 添加",
+     "button_remove": "- 删除",
+@@ -127,6 +130,11 @@ _ZH: Dict[str, str] = {
+     "target_clade_ancestor_map": "外部祖先映射到根",
+     "dry_run": "仅预检不运行",
+     "generate_html_report": "生成交互式 HTML 报告",
++    "force": "覆盖既有产物（--force）",
++    "force_hint": (
++        "产物前缀默认取约束文件名；同名产物已存在时，核心只有在 --force 下才允许覆盖。"
++        "勾选后不再逐次询问，等价于 CLI 的 --force。"
++    ),
+     "mcmc": "开启 MCMC 采样",
+     "mcmc_iters": "MCMC 迭代次数",
+     "mcmc_temperature": "MCMC 温度",
+@@ -146,10 +154,12 @@ _ZH: Dict[str, str] = {
+     "status_done": "完成",
+     "status_error": "出错",
+     "status_cancelled": "已取消",
+-    "stage_loading_tree": "加载物种树…",
+-    "stage_ranking": "排名中…",
+     "stage_running": "运行中…",
+     "stage_render": "渲染结果…",
++    "run_already_running": "已有任务在运行，请先等待完成或取消。",
++    "confirm_overwrite_outputs": (
++        "以下产物文件已存在，核心默认拒绝覆盖：\n{}\n\n是否覆盖它们（等价 CLI --force）？"
++    ),
+     "error_card_hint": "详情见底部日志。可尝试修正红色标记的输入。",
+     # ---- 日志面板 ----
+     "group_log": "日志",
+@@ -212,6 +222,7 @@ _ZH: Dict[str, str] = {
+     "err_no_species_tree": "请选择物种树文件",
+     "err_no_constraints": "请添加至少一个约束文件",
+     "err_file_not_found": "文件不存在: {}",
++    "err_not_a_file": "路径不是文件（可能是个目录）: {}",
+     "err_seed_negative": "随机种子不能为负数",
+     "err_temperature_zero": "温度必须大于 0",
+     # ：与 CLI 同口径的参数域校验
+@@ -227,9 +238,18 @@ _ZH: Dict[str, str] = {
+     "err_ale_source": "ALE 约束来源只能是 rec 或 trf",
+     "err_min_endpoint_hit_rate": ("上游端点命中率阈值 min-endpoint-hit-rate 必须落在 [0, 1]"),
+     "err_output_style": "输出命名风格只能是 short 或 legacy",
++    "err_constraints_out_needs_adapter": (
++        "「约束输出路径（两阶段）」只在启用上游适配器时有效："
++        "请先在「上游适配器」页选择工具（--from <tool>），或清空该路径"
++    ),
+     "err_invalid_number": "无效的数值: {}",
+     "err_config_read": "配置文件读取失败：{}",
++    "err_config_not_object": "配置文件格式错误：顶层必须是一个 JSON 对象（{…}）",
++    "err_config_bad_value": "配置文件取值不合法或超出界面可承载范围：{}",
+     "err_config_write": "配置文件保存失败：{}",
++    "err_log_write": "日志保存失败：{}",
++    "err_drop_not_file": "只能拖入文件（当前拖入的是目录或不可用路径）",
++    "err_drop_not_dir": "只能拖入文件夹",
+     "err_demo_missing": "示例文件未找到:\n{}\n{}",
+     "log_cancel_requested": "已请求取消：将在局部搜索的下一次迭代边界停止。",
+     "log_cancel_unsupported": (
+@@ -290,7 +310,9 @@ _EN: Dict[str, str] = {
+     "species_tree": "Species Tree",
+     "species_tree_filter": "Newick tree files (*.tree *.nwk *.newick *.tre);;All files (*)",
+     "constraints": "Constraints",
+-    "constraints_filter": "Constraint files (*.tsv *.txt *.csv);;All files (*)",
++    "constraints_filter": (
++        "Constraint files (*.tsv *.txt *.csv *.uml_rec *.xml *.tgz *.tar.gz *.gz);;All files (*)"
++    ),
+     "button_browse": "Browse…",
+     "button_add": "+ Add",
+     "button_remove": "- Remove",
+@@ -372,6 +394,12 @@ _EN: Dict[str, str] = {
+     "target_clade_ancestor_map": "Map external ancestors to root",
+     "dry_run": "Dry-run only (no actual ranking)",
+     "generate_html_report": "Generate interactive HTML report",
++    "force": "Overwrite existing outputs (--force)",
++    "force_hint": (
++        "The output prefix defaults to the constraint filename; the core only "
++        "overwrites an existing product when --force is given. Tick this to skip "
++        "the per-run confirmation (equivalent to the CLI --force)."
++    ),
+     "mcmc": "Enable MCMC sampling",
+     "mcmc_iters": "MCMC Iterations",
+     "mcmc_temperature": "MCMC Temperature",
+@@ -391,10 +419,13 @@ _EN: Dict[str, str] = {
+     "status_done": "Done",
+     "status_error": "Error",
+     "status_cancelled": "Cancelled",
+-    "stage_loading_tree": "Loading species tree…",
+-    "stage_ranking": "Ranking…",
+     "stage_running": "Running…",
+     "stage_render": "Rendering results…",
++    "run_already_running": "A task is already running — wait for it to finish or cancel it.",
++    "confirm_overwrite_outputs": (
++        "These product files already exist and the core refuses to overwrite them "
++        "by default:\n{}\n\nOverwrite them (equivalent to CLI --force)?"
++    ),
+     "error_card_hint": "See the log below. Fix the highlighted inputs.",
+     # ---- log panel ----
+     "group_log": "Log",
+@@ -462,6 +493,7 @@ _EN: Dict[str, str] = {
+     "err_no_species_tree": "Please select a species tree file",
+     "err_no_constraints": "Please add at least one constraint file",
+     "err_file_not_found": "File not found: {}",
++    "err_not_a_file": "Path is not a file (maybe a directory): {}",
+     "err_seed_negative": "Random seed cannot be negative",
+     "err_temperature_zero": "Temperature must be greater than 0",
+     "err_random_type": "random-type must be one of 0 / 1 / 2",
+@@ -477,9 +509,21 @@ _EN: Dict[str, str] = {
+     "err_ale_source": "ALE constraint source must be rec or trf",
+     "err_min_endpoint_hit_rate": ("min-endpoint-hit-rate must lie in the closed interval [0, 1]"),
+     "err_output_style": "Output naming style must be short or legacy",
++    "err_constraints_out_needs_adapter": (
++        "The two-phase constraints output path only applies with an upstream "
++        "adapter: pick a tool (--from <tool>) on the Upstream Adapters page, "
++        "or clear that path"
++    ),
+     "err_invalid_number": "Invalid number: {}",
+     "err_config_read": "Failed to read configuration file: {}",
++    "err_config_not_object": (
++        "Malformed configuration file: the top level must be a JSON object ({…})"
++    ),
++    "err_config_bad_value": "Invalid or out-of-range configuration value: {}",
+     "err_config_write": "Failed to save configuration file: {}",
++    "err_log_write": "Failed to save the log: {}",
++    "err_drop_not_file": "Only files can be dropped here (got a directory or a bad path)",
++    "err_drop_not_dir": "Only folders can be dropped here",
+     "err_demo_missing": "Example files not found:\n{}\n{}",
+     "log_cancel_requested": (
+         "Cancellation requested: stopping at the next local-search iteration boundary."
+diff --git a/src/maxtic_studio/main_window.py b/src/maxtic_studio/main_window.py
+index 82fbfce..0bf04db 100644
+--- a/src/maxtic_studio/main_window.py
++++ b/src/maxtic_studio/main_window.py
+@@ -57,6 +57,8 @@ from .params import (
+     params_to_json,
+     json_to_params,
+     params_to_cli_command,
++    existing_output_files,
++    validate_config_params,
+     ValidationError,
+ )
+ from .run_engine import RunEngine
+@@ -95,7 +97,9 @@ _EXAMPLE_CONSTRAINTS = os.path.join(_PROJECT_ROOT, "examples", "Cyano_CUTConstra
+ _ADV_ONLY_KEYS = {"mcmc", "mcmc_iters", "mcmc_temperature", "html_report"}
+ 
+ # 运行阶段文案 key（用于 i18n 即时刷新阶段标签）
+-_STAGE_KEYS = {"stage_running", "stage_render", "stage_loading_tree", "stage_ranking"}
++# ：只保留**真的会被发出**的阶段。旧版还留着 stage_loading_tree /
++# stage_ranking 两条文案，但 run_engine 从不发出这两个 key，界面上永远看不到它们。
++_STAGE_KEYS = {"stage_running", "stage_render"}
+ 
+ 
+ def _language_label(code: str) -> str:
+@@ -336,6 +340,8 @@ class MainWindow(QMainWindow):
+         # 状态文案只放短词；长消息（示例数据路径等）走底部状态栏，
+         # 否则它会把整条工具条挤成一团
+         self.status_label.setMaximumWidth(160)
++        # 记录状态的**语义键**（而不是已翻译的文本），切语言时据此重渲染
++        self._status_keys: tuple = ("status_ready",)
+ 
+         tl.addWidget(self.btn_run)
+         tl.addWidget(self.btn_cancel)
+@@ -456,60 +462,62 @@ class MainWindow(QMainWindow):
+         menubar = self.menuBar()
+ 
+         # ---- 文件 ----
+-        file_menu = menubar.addMenu(_("menu_file"))
++        self._menu_file = menubar.addMenu(_("menu_file"))
+         self.action_open_config = QAction(_("action_open_config"), self)
+         self.action_open_config.setShortcut(QKeySequence("Ctrl+O"))
+         self.action_open_config.triggered.connect(self._open_config)
+-        file_menu.addAction(self.action_open_config)
++        self._menu_file.addAction(self.action_open_config)
+ 
+         self.action_save_config = QAction(_("action_save_config"), self)
+         self.action_save_config.setShortcut(QKeySequence("Ctrl+S"))
+         self.action_save_config.triggered.connect(self._save_config)
+-        file_menu.addAction(self.action_save_config)
++        self._menu_file.addAction(self.action_save_config)
+ 
+-        file_menu.addSeparator()
+-        action_exit = QAction(_("action_exit"), self)
+-        action_exit.setShortcut(QKeySequence("Ctrl+Q"))
+-        action_exit.triggered.connect(self.close)
+-        file_menu.addAction(action_exit)
++        self._menu_file.addSeparator()
++        self.action_exit = QAction(_("action_exit"), self)
++        self.action_exit.setShortcut(QKeySequence("Ctrl+Q"))
++        self.action_exit.triggered.connect(self.close)
++        self._menu_file.addAction(self.action_exit)
+ 
+         # ---- 运行 ----
+-        run_menu = menubar.addMenu(_("menu_run"))
++        self._menu_run = menubar.addMenu(_("menu_run"))
+         self.action_start = QAction(_("action_start"), self)
+         self.action_start.setShortcut(QKeySequence("Ctrl+R"))
+         self.action_start.triggered.connect(self._on_run)
+-        run_menu.addAction(self.action_start)
++        self._menu_run.addAction(self.action_start)
+ 
+         self.action_cancel = QAction(_("action_cancel"), self)
+         self.action_cancel.triggered.connect(self._on_cancel)
+-        run_menu.addAction(self.action_cancel)
++        self._menu_run.addAction(self.action_cancel)
+ 
+-        run_menu.addSeparator()
++        self._menu_run.addSeparator()
+         self.action_demo = QAction(_("action_demo"), self)
+         self.action_demo.triggered.connect(self._load_demo)
+-        run_menu.addAction(self.action_demo)
++        self._menu_run.addAction(self.action_demo)
+ 
+         # ---- 视图 ----
+-        view_menu = menubar.addMenu(_("menu_view"))
++        self._menu_view = menubar.addMenu(_("menu_view"))
+         self.action_toggle_log = QAction(_("action_toggle_log"), self)
+         self.action_toggle_log.setCheckable(True)
+         self.action_toggle_log.setChecked(True)
+         self.action_toggle_log.toggled.connect(self._toggle_log)
+-        view_menu.addAction(self.action_toggle_log)
++        self._menu_view.addAction(self.action_toggle_log)
+ 
+-        action_reset_layout = QAction(_("action_reset_layout"), self)
+-        action_reset_layout.triggered.connect(self._reset_layout)
+-        view_menu.addAction(action_reset_layout)
++        self.action_reset_layout = QAction(_("action_reset_layout"), self)
++        self.action_reset_layout.triggered.connect(self._reset_layout)
++        self._menu_view.addAction(self.action_reset_layout)
+ 
+         # ---- 设置 ----
+-        settings_menu = menubar.addMenu(_("menu_settings"))
+-        lang_menu = settings_menu.addMenu(_("action_language"))
++        self._menu_settings = menubar.addMenu(_("menu_settings"))
++        self._lang_menu = self._menu_settings.addMenu(_("action_language"))
++        self._lang_menu_actions = {}
+         for lang in available_languages():
+             action = QAction(_language_label(lang), self)
+             action.setCheckable(True)
+             action.setChecked(get_language() == lang)
+             action.triggered.connect(lambda checked, lang_=lang: self._switch_language(lang_))
+-            lang_menu.addAction(action)
++            self._lang_menu.addAction(action)
++            self._lang_menu_actions[lang] = action
+ 
+         # 深色主题切换
+         theme_action = QAction(_("action_dark_theme"), self)
+@@ -517,22 +525,64 @@ class MainWindow(QMainWindow):
+         app = QApplication.instance()
+         theme_action.setChecked(bool(app.property("maxTic-dark")) if app else False)
+         theme_action.toggled.connect(self._toggle_dark_theme)
+-        settings_menu.addAction(theme_action)
++        self._menu_settings.addAction(theme_action)
+         self.theme_action = theme_action
+ 
+         # ---- 帮助 ----
+-        help_menu = menubar.addMenu(_("menu_help"))
+-        action_about = QAction(_("action_about"), self)
+-        action_about.triggered.connect(self._show_about)
+-        help_menu.addAction(action_about)
+-
+-        action_cli_docs = QAction(_("action_cli_docs"), self)
+-        action_cli_docs.triggered.connect(self._open_cli_docs)
+-        help_menu.addAction(action_cli_docs)
+-
+-        action_check_update = QAction(_("action_check_update"), self)
+-        action_check_update.triggered.connect(self._check_update)
+-        help_menu.addAction(action_check_update)
++        self._menu_help = menubar.addMenu(_("menu_help"))
++        self.action_about = QAction(_("action_about"), self)
++        self.action_about.triggered.connect(self._show_about)
++        self._menu_help.addAction(self.action_about)
++
++        self.action_cli_docs = QAction(_("action_cli_docs"), self)
++        self.action_cli_docs.triggered.connect(self._open_cli_docs)
++        self._menu_help.addAction(self.action_cli_docs)
++
++        self.action_check_update = QAction(_("action_check_update"), self)
++        self.action_check_update.triggered.connect(self._check_update)
++        self._menu_help.addAction(self.action_check_update)
++
++    def _retranslate_menus(self):
++        """只刷新文案与勾选态，**不重建**菜单。
++
++        ：旧实现每次切语言都 ``menuBar().clear()`` + ``_build_menus()``：
++        (1) 旧 QAction 以 ``self`` 为父对象继续存活 → 两次切换后 73 个 QAction、
++        ``Ctrl+R/S/O/Q`` 各 3 份，内存只增不减；(2) 新建的「开始」默认可用，
++        运行中切语言就把入口重新打开（见 :meth:`_on_run` 的重入保护）。
++        """
++        self._menu_file.setTitle(_("menu_file"))
++        self._menu_run.setTitle(_("menu_run"))
++        self._menu_view.setTitle(_("menu_view"))
++        self._menu_settings.setTitle(_("menu_settings"))
++        self._menu_help.setTitle(_("menu_help"))
++        self._lang_menu.setTitle(_("action_language"))
++
++        self.action_open_config.setText(_("action_open_config"))
++        self.action_save_config.setText(_("action_save_config"))
++        self.action_exit.setText(_("action_exit"))
++        self.action_start.setText(_("action_start"))
++        self.action_cancel.setText(_("action_cancel"))
++        self.action_demo.setText(_("action_demo"))
++        self.action_toggle_log.setText(_("action_toggle_log"))
++        self.action_reset_layout.setText(_("action_reset_layout"))
++        self.theme_action.setText(_("action_dark_theme"))
++        self.action_about.setText(_("action_about"))
++        self.action_cli_docs.setText(_("action_cli_docs"))
++        self.action_check_update.setText(_("action_check_update"))
++
++        for code, act in self._lang_menu_actions.items():
++            act.setText(_language_label(code))
++            act.setChecked(code == get_language())
++        # 勾选态跟着真实可见性走，避免"日志已隐藏、菜单却打勾"。
++        # 用 isHidden() 而不是 isVisible()：窗口本身没显示时 isVisible() 恒为假，
++        # 会把"用户没有隐藏日志"误判成隐藏。
++        self.action_toggle_log.blockSignals(True)
++        self.action_toggle_log.setChecked(not self.log_panel.isHidden())
++        self.action_toggle_log.blockSignals(False)
++        app = QApplication.instance()
++        self.theme_action.blockSignals(True)
++        self.theme_action.setChecked(bool(app.property("maxTic-dark")) if app else False)
++        self.theme_action.blockSignals(False)
+ 
+     def _build_statusbar(self):
+         self.setStatusBar(QStatusBar())
+@@ -585,10 +635,19 @@ class MainWindow(QMainWindow):
+             constraints_out=ap.constraints_out_val,
+             # output
+             output_style=ap.output_style_val,
++            # 覆盖既有产物（核心 --force）
++            force=ap.force_val,
+         )
+ 
+     def _on_run(self):
+         """点击运行。"""
++        # ：重入保护。运行中再次触发（工具栏「运行」、菜单「开始」、Ctrl+R）必须
++        # 被忽略。旧实现没有这道闸，运行中切一次语言（菜单被重建、「开始」重新
++        # 可用）就能启动第二个 RunEngine：self._engine 被覆盖 → 取消只作用于新
++        # 引擎，关窗只等新引擎 → 旧 QThread 析构时进程 SIGABRT。
++        if self._is_running():
++            self.statusBar().showMessage(_("run_already_running"), 5000)
++            return
+         # 先刷新红框态，让错误输入在弹窗之外也有视觉定位
+         self.input_panel.validate()
+         try:
+@@ -603,6 +662,23 @@ class MainWindow(QMainWindow):
+             QMessageBox.warning(self, _("app_title"), msg)
+             return
+ 
++        # ：产物覆盖确认。核心的覆盖守卫是 --force 语义，Studio 过去既没有
++        # 该开关也不提示，于是"同前缀第二次运行"（尤其是重启 Studio 之后）
++        # 只会拿到 FileExistsError。dry-run 不写三件套产物，无需询问。
++        existing = [] if params.get("dry_run") else existing_output_files(params)
++        if existing and not params.get("force"):
++            reply = QMessageBox.question(
++                self,
++                _("app_title"),
++                _("confirm_overwrite_outputs").format("\n".join(existing)),
++                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
++            )
++            if reply != QMessageBox.StandardButton.Yes:
++                return
++            params["force"] = True
++            # 同步控件：本次运行参数与 CLI 预览必须与实际调用一致
++            self.advanced_panel.set_values({"force": True})
++
+         # 切换 UI 状态
+         self._set_running(True)
+         self.log_panel.clear_log()
+@@ -617,6 +693,15 @@ class MainWindow(QMainWindow):
+         self._engine.cancelled.connect(self._on_cancelled)
+         self._engine.start()
+ 
++    def _is_running(self) -> bool:
++        """当前是否有引擎在跑（取消/重入/关窗判定共用同一份事实）。"""
++        return bool(self._engine is not None and self._engine.isRunning())
++
++    def _set_status(self, *keys: str):
++        """按 i18n key 记状态，切语言时可原样重渲染（不丢「完成/出错」）。"""
++        self._status_keys = tuple(keys)
++        self.status_label.setText(" → ".join(_(k) for k in keys))
++
+     def _update_stage(self, key: str):
+         text = _(key) if key in _STAGE_KEYS else key
+         self.stage_label.setText(text)
+@@ -632,23 +717,23 @@ class MainWindow(QMainWindow):
+             )
+             if reply == QMessageBox.StandardButton.Yes:
+                 self._engine.cancel()
+-                self.status_label.setText(_("status_running") + " → " + _("status_cancelled"))
++                self._set_status("status_running", "status_cancelled")
+ 
+     def _on_finished_ok(self, result, elapsed: float):
+         self._set_running(False)
+-        self.status_label.setText(_("status_done"))
++        self._set_status("status_done")
+         self.result_panel.update_result(result, elapsed=elapsed)
+ 
+     def _on_finished_err(self, msg):
+         self._set_running(False)
+-        self.status_label.setText(_("status_error"))
++        self._set_status("status_error")
+         self.result_panel.show_error(_("error_card_text"))
+         self.log_panel.append_line(f"ERROR: {msg}")
+         QMessageBox.critical(self, _("app_title"), msg)
+ 
+     def _on_cancelled(self):
+         self._set_running(False)
+-        self.status_label.setText(_("status_cancelled"))
++        self._set_status("status_cancelled")
+ 
+     def _set_running(self, running: bool):
+         self.btn_run.setEnabled(not running)
+@@ -660,8 +745,7 @@ class MainWindow(QMainWindow):
+         if not running:
+             self.progress_bar.setValue(0)
+             self.stage_label.setVisible(False)
+-        if not running:
+-            self.status_label.setText(_("status_ready"))
++            self._set_status("status_ready")
+ 
+     # ------------------------------------------------------------------
+     # 配置导入导出
+@@ -680,7 +764,10 @@ class MainWindow(QMainWindow):
+         # 配置文件写入加异常兜底
+         try:
+             data = params_to_json(params)
+-            data["_cli_command"] = params_to_cli_command(params)
++            # ：还没选物种树时不写 _cli_command —— 否则会落下一行
++            # `maxtic-next ""` 的半成品命令（与实时预览的空态守卫同一口径）。
++            if params.get("species_tree_path"):
++                data["_cli_command"] = params_to_cli_command(params)
+             with open(path, "w", encoding="utf-8") as f:
+                 json.dump(data, f, indent=2, ensure_ascii=False)
+         except (OSError, TypeError, ValueError) as exc:
+@@ -723,6 +810,7 @@ class MainWindow(QMainWindow):
+             "checkpoint_interval": ap.checkpoint_interval_val,
+             "constraints_out": ap.constraints_out_val.strip() or None,
+             "output_style": ap.output_style_val,
++            "force": ap.force_val,
+         }
+         return params
+ 
+@@ -739,14 +827,30 @@ class MainWindow(QMainWindow):
+         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+             QMessageBox.critical(self, _("app_title"), _("err_config_read").format(exc))
+             return
++        # ：顶层必须是对象。旧实现直接 data.pop(...)，顶层是数组时抛
++        # AttributeError，弹不出任何提示。
++        if not isinstance(data, dict):
++            QMessageBox.critical(self, _("app_title"), _("err_config_not_object"))
++            return
+         data.pop("_cli_command", None)
++        # ：先校验、后应用。旧实现把 JSON 值直接塞进 QSpinBox：
++        # {"seed": "abc"} 抛未捕获 TypeError、{"seed": 999999999999} 抛
++        # OverflowError、{"threshold_constraints": 5} 被静默钳制成 1.0，
++        # 三种都是"界面半加载 + 没有任何提示"。
+         try:
+             params = json_to_params(data)
+-        except Exception as exc:
++            validate_config_params(params)
++        except ValidationError as exc:
++            QMessageBox.critical(self, _("app_title"), _("err_config_bad_value").format(exc))
++            return
++        except (TypeError, ValueError, KeyError) as exc:
+             QMessageBox.critical(self, _("app_title"), _("err_config_read").format(exc))
+             return
+-        self.input_panel.set_values(params)
+-        self.advanced_panel.set_values(params)
++        try:
++            self.input_panel.set_values(params)
++            self.advanced_panel.set_values(params)
++        except (TypeError, ValueError, OverflowError) as exc:
++            QMessageBox.critical(self, _("app_title"), _("err_config_read").format(exc))
+ 
+     # ------------------------------------------------------------------
+     # 演示数据
+@@ -764,7 +868,7 @@ class MainWindow(QMainWindow):
+         self.input_panel.cons_list.addItem(cons)
+         # 长文案进底部状态栏：工具条状态标签只放短词，避免把工具条挤变形
+         self.statusBar().showMessage(_("demo_loaded").format(tree, cons), 10000)
+-        self.status_label.setText(_("status_ready"))
++        self._set_status("status_ready")
+ 
+     # ------------------------------------------------------------------
+     # 视图
+@@ -809,7 +913,9 @@ class MainWindow(QMainWindow):
+         self.btn_reset.setText(_("button_reset_default"))
+         self.btn_language.setToolTip(_("tooltip_language"))
+         self.btn_theme.setToolTip(_("tooltip_theme"))
+-        self.status_label.setText(_("status_ready"))
++        # ：状态标签按记录的语义键重渲染，而不是一律重置为「就绪」——
++        # 旧实现在「完成 / 出错 / 已取消」之后切语言会把结论抹掉。
++        self._set_status(*self._status_keys)
+         # CLI 预览组标题
+         box = self.cli_preview_edit.parentWidget()
+         while box is not None and not isinstance(box, QGroupBox):
+@@ -825,10 +931,15 @@ class MainWindow(QMainWindow):
+         self.advanced_panel.retranslate()
+         self.log_panel.retranslate()
+         self.result_panel.retranslate()
+-        # 重建菜单（含语言动作勾选状态）
+-        self.menuBar().clear()
+-        self._build_menus()
++        # 菜单只刷新文案（不重建，见 _retranslate_menus 的说明）
++        self._retranslate_menus()
+         self._refresh_pref_buttons()
++        # 菜单不再重建，但按钮/动作的**可用态**必须跟着真实运行态走：
++        # 运行中切语言不得把「开始」重新打开（否则可并发两个 RunEngine）
++        running = self._is_running()
++        self.btn_run.setEnabled(not running)
++        self.btn_cancel.setEnabled(running)
++        self.action_start.setEnabled(not running)
+         # 文案长度随语言变化，重新量一次最小高度，避免换语言后又挤上
+         M.enforce_metrics(self)
+         self._update_cli_preview()
+diff --git a/src/maxtic_studio/params.py b/src/maxtic_studio/params.py
+index a9b0242..3fa192b 100644
+--- a/src/maxtic_studio/params.py
++++ b/src/maxtic_studio/params.py
+@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional, Tuple
+ from maxtic_next.config import (
+     DEFAULT_MIN_ENDPOINT_HIT_RATE,
+     DEFAULT_NEAR_OPTIMAL_TOP_K,
++    DEFAULT_OUTPUT_STYLE,
+     MCMC_TEMPERATURE_AUTO,
+     RANDOM_TYPE_CHOICES,
+     THRESHOLD_CONSTRAINTS_MAX,
+@@ -90,6 +91,10 @@ def validate_params(params: Dict[str, Any]) -> None:
+     style = params.get("output_style")
+     if style is not None and style not in OUTPUT_SUFFIXES:
+         raise ValidationError("err_output_style")
++    # ：两阶段约束输出只在适配器模式下有意义 —— 核心在文本模式下会直接
++    # 抛 ValueError，GUI 必须提前拦住，而不是让用户点「运行」后才看到核心报错。
++    if params.get("constraints_out") and not adapter_tool_of(params):
++        raise ValidationError("err_constraints_out_needs_adapter")
+ 
+ 
+ def collect_params(
+@@ -137,6 +142,7 @@ def collect_params(
+     constraints_out: str = "",
+     # output
+     output_style: str = "short",
++    force: bool = False,
+ ) -> Dict[str, Any]:
+     """从 GUI 控件值组装 ``api.rank`` 参数字典。
+ 
+@@ -151,13 +157,19 @@ def collect_params(
+     # ---- 校验 ----
+     if not species_tree:
+         raise ValidationError("err_no_species_tree")
++    if not os.path.exists(species_tree):
++        # ：消息里必须带**用户选的那条路径**，而不是内部的 "species_tree" 键名
++        raise ValidationError(f"err_file_not_found:{species_tree}")
+     if not os.path.isfile(species_tree):
+-        raise ValidationError("err_file_not_found:species_tree")
++        # 路径存在但不是文件（例如把目录拖进了物种树输入框）：不能说"文件不存在"
++        raise ValidationError(f"err_not_a_file:{species_tree}")
+     if not constraints:
+         raise ValidationError("err_no_constraints")
+     for c in constraints:
+-        if not os.path.isfile(c):
++        if not os.path.exists(c):
+             raise ValidationError(f"err_file_not_found:{c}")
++        if not os.path.isfile(c):
++            raise ValidationError(f"err_not_a_file:{c}")
+ 
+     # ---- 组装 ----
+     params: Dict[str, Any] = {
+@@ -214,7 +226,6 @@ def collect_params(
+     params["mcmc_temperature"] = mcmc_temperature
+     params["mcmc_burn_in"] = mcmc_burn_in
+     params["mcmc_thin"] = mcmc_thin
+-    validate_params(params)
+ 
+     # 性能
+     params["incremental"] = incremental
+@@ -226,6 +237,13 @@ def collect_params(
+ 
+     # 输出
+     params["output_style"] = output_style
++    # ：覆盖既有产物（对应核心 --force）。Studio 的「运行」是可重复动作，
++    # 产物前缀默认取约束文件名，没有这个开关时第二次运行只能拿到 FileExistsError。
++    params["force"] = force
++
++    # ：校验统一放在**全部字段补齐之后**，否则 output_style / constraints_out
++    # 这类后填的字段永远不会被 validate_params 看到。
++    validate_params(params)
+ 
+     return params
+ 
+@@ -260,12 +278,64 @@ def adapter_fields_for(tool: Optional[str]) -> Tuple[str, ...]:
+     return ADAPTER_FIELDS.get(tool or "", ())
+ 
+ 
++# ADAPTER_FIELDS 的字段名 → 参数字典里的键名（保存配置时按它做裁剪）
++_ADAPTER_PARAM_KEYS: Dict[str, str] = {
++    "min_support": "ale_min_support",
++    "min_family": "ale_min_family_size",
++    "cache": "ale_cache_dir",
++    "source": "ale_source",
++    "parallel": "ale_parallel",
++    "hit_rate": "adapter_min_endpoint_hit_rate",
++    "quiet": "adapter_quiet",
++    "transfer_kind": "artra_transfer_kind",
++}
++
++
++def consumed_adapter_param_keys(tool: Optional[str]) -> set:
++    """当前工具真正消费的**参数键**集合（未启用适配器时为空集）。"""
++    return {_ADAPTER_PARAM_KEYS[f] for f in adapter_fields_for(tool) if f in _ADAPTER_PARAM_KEYS}
++
++
++def resolved_output_prefix(params: Dict[str, Any]) -> str:
++    """复现核心的产物前缀口径：显式前缀优先，否则取**第一个**约束文件路径。"""
++    prefix = params.get("output_prefix")
++    if prefix:
++        return str(prefix)
++    cons = params.get("constraints_path")
++    if isinstance(cons, (list, tuple)):
++        cons = cons[0] if cons else ""
++    return str(cons or "")
++
++
++def existing_output_files(params: Dict[str, Any]) -> List[str]:
++    """已存在的三件套产物路径（用于运行前的覆盖确认）。
++
++    核心的覆盖守卫是 ``--force`` 语义：目标文件已存在、且不是本进程本次逻辑
++    运行写出的，就抛 ``FileExistsError``。GUI 必须能提前告知并让用户选择覆盖，
++    否则「同一输入第二次运行」只能拿到一个错误对话框。
++    """
++    prefix = resolved_output_prefix(params)
++    if not prefix:
++        return []
++    style = params.get("output_style", DEFAULT_OUTPUT_STYLE)
++    suffixes = OUTPUT_SUFFIXES.get(style, OUTPUT_SUFFIXES[DEFAULT_OUTPUT_STYLE])
++    return [prefix + suf for suf in suffixes[:3] if os.path.exists(prefix + suf)]
++
++
+ def params_to_json(params: Dict[str, Any]) -> Dict[str, Any]:
+     """将参数字典序列化为 JSON 可存储的纯字典（去掉 None 值）。
+ 
+     保留所有非 None 值，以便加载后可完整复现一次运行。
++    ：但**当前工具不消费的适配器参数一律不写**——手册写明「选『无』时
++    ``--ale-*`` 等参数不会进入 CLI 预览，也不会写进保存的配置」，而旧实现把
++    ``ale_min_support`` / ``artra_transfer_kind`` 等无条件写进 JSON，读者会以为
++    它们会生效（它们没有消费方）。
+     """
+-    return {k: v for k, v in params.items() if v is not None}
++    out = {k: v for k, v in params.items() if v is not None}
++    consumed = consumed_adapter_param_keys(adapter_tool_of(params))
++    for key in set(_ADAPTER_PARAM_KEYS.values()) - consumed:
++        out.pop(key, None)
++    return out
+ 
+ 
+ def json_to_params(data: Dict[str, Any]) -> Dict[str, Any]:
+@@ -275,6 +345,122 @@ def json_to_params(data: Dict[str, Any]) -> Dict[str, Any]:
+     return defaults
+ 
+ 
++# 配置文件的类型 / 范围约束。两端必须与对应 GUI 控件的 setRange 对齐，
++# 否则 QSpinBox.setValue 会静默钳制（甚至对超大整数抛 OverflowError）。
++_CONFIG_INT_RANGES: Dict[str, Tuple[int, int]] = {
++    "seed": (0, 2**31 - 1),
++    "random_trees": (0, 2**31 - 1),
++    "random_type": (0, 2),
++    "mcmc_iters": (1, 10**9),
++    "ale_min_family_size": (1, 100_000),
++}
++_CONFIG_FLOAT_RANGES: Dict[str, Tuple[float, float]] = {
++    "local_search": (0.0, 1e9),
++    "temperature": (0.0001, 1e6),
++    "min_transfer_distance": (0.0, 1e9),
++    "threshold_constraints": (THRESHOLD_CONSTRAINTS_MIN, THRESHOLD_CONSTRAINTS_MAX),
++    "mcmc_temperature": (MCMC_TEMPERATURE_AUTO, 1e6),
++    "checkpoint_interval": (0.1, 1e6),
++    "ale_min_support": (0.0, 1.0),
++    "adapter_min_endpoint_hit_rate": (0.0, 1.0),
++}
++_CONFIG_BOOL_FIELDS = (
++    "from_ale",
++    "ancestor_map",
++    "dry_run",
++    "html_report",
++    "mcmc",
++    "incremental",
++    "adapter_quiet",
++    "force",
++)
++_CONFIG_STR_FIELDS = (
++    "species_tree_path",
++    "output_prefix",
++    "ale_cache_dir",
++    "target_clade",
++    "checkpoint_path",
++    "constraints_out",
++)
++_CONFIG_ENUMS: Dict[str, Tuple[Any, ...]] = {
++    "ale_source": ("trf", "rec"),
++    "ale_parallel": ("process", "thread"),
++    "artra_transfer_kind": ("all", "replacing", "additive"),
++    "from_tool": (None, "none", "auto", "ale", "ranger", "eccetera", "artra", "alerax"),
++    "output_style": tuple(OUTPUT_SUFFIXES),
++}
++
++
++def _is_number(value: Any) -> bool:
++    """是否是数值（布尔值在 Python 里也是 int，这里必须排除）。"""
++    return isinstance(value, (int, float)) and not isinstance(value, bool)
++
++
++def _config_value_error(key: str, value: Any) -> "ValidationError":
++    """构造"配置项取值不合法"的错误信息（``键=值``，供上层套进 i18n 模板）。"""
++    return ValidationError(f"{key}={value!r}")
++
++
++def validate_config_params(params: Dict[str, Any]) -> None:
++    """校验从 JSON 读入的参数字典（「打开配置」路径专用）。
++
++    与 :func:`validate_params` 的分工：后者校验 ``api.rank`` 的语义合法性，
++    本函数额外校验**类型与 GUI 控件可承载的取值范围**。旧实现把 JSON 值直接塞进
++    ``QSpinBox.setValue``：``{"seed": "abc"}`` 抛未捕获 ``TypeError``、
++    ``{"seed": 999999999999}`` 抛 ``OverflowError``、``{"threshold_constraints": 5}``
++    被静默钳制成 1.0 —— 三种都表现为"界面半加载且没有任何提示"。
++
++    不合法时抛 :class:`ValidationError`，消息形如 ``key=value``。
++    """
++    for key, (lo, hi) in _CONFIG_INT_RANGES.items():
++        if key not in params:
++            continue
++        value = params[key]
++        if isinstance(value, bool) or not isinstance(value, (int, float)):
++            raise _config_value_error(key, value)
++        if isinstance(value, float) and not value.is_integer():
++            raise _config_value_error(key, value)
++        if not (lo <= int(value) <= hi):
++            raise _config_value_error(key, value)
++
++    for key, (fmin, fmax) in _CONFIG_FLOAT_RANGES.items():
++        if key not in params:
++            continue
++        value = params[key]
++        if not _is_number(value) or not (fmin <= float(value) <= fmax):
++            raise _config_value_error(key, value)
++
++    for key in ("mcmc_burn_in", "mcmc_thin", "top_k"):
++        value = params.get(key)
++        if value is None:
++            continue
++        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
++            raise _config_value_error(key, value)
++
++    for key in _CONFIG_BOOL_FIELDS:
++        if key in params and not isinstance(params[key], bool):
++            raise _config_value_error(key, params[key])
++
++    for key in _CONFIG_STR_FIELDS:
++        value = params.get(key)
++        if value is not None and not isinstance(value, str):
++            raise _config_value_error(key, value)
++
++    for key, allowed in _CONFIG_ENUMS.items():
++        if key in params and params[key] not in allowed:
++            raise _config_value_error(key, params[key])
++
++    cons = params.get("constraints_path")
++    if cons is not None:
++        if isinstance(cons, str):
++            pass
++        elif isinstance(cons, (list, tuple)):
++            if not all(isinstance(c, str) for c in cons):
++                raise _config_value_error("constraints_path", cons)
++        else:
++            raise _config_value_error("constraints_path", cons)
++
++
+ def _default_params() -> Dict[str, Any]:
+     """返回 ``collect_params`` 的全默认参数字典。"""
+     return {
+@@ -313,6 +499,7 @@ def _default_params() -> Dict[str, Any]:
+         "checkpoint_interval": 60.0,
+         "constraints_out": None,
+         "output_style": "short",
++        "force": False,
+     }
+ 
+ 
+@@ -361,7 +548,13 @@ def params_to_cli_command(params: Dict[str, Any]) -> str:
+     # 每个参数只在"当前工具真的消费它"时才输出：未启用适配器时整段消失，
+     # 启用 ALE 时也不该带上它并不读的 --min-endpoint-hit-rate。
+     fields = set(adapter_fields_for(tool))
+-    if "transfer_kind" in fields and tool == "artra" and params.get("artra_transfer_kind") != "all":
++    # 自动检测也可能把输入判成 ARTra，因此它的转移类别同样要出现在可复现命令里
++    # （旧实现只给 tool == "artra" 输出，选「自动检测」时该旗标凭空消失）。
++    if (
++        "transfer_kind" in fields
++        and tool in ("artra", "auto")
++        and params.get("artra_transfer_kind") != "all"
++    ):
+         parts.append(f"--artra-transfer-kind {params['artra_transfer_kind']}")
+     if "min_support" in fields and params.get("ale_min_support") != 0.05:
+         parts.append(f"--ale-min-support {params['ale_min_support']}")
+@@ -423,6 +616,10 @@ def params_to_cli_command(params: Dict[str, Any]) -> str:
+     if params.get("output_prefix"):
+         parts.append(f'-p "{params["output_prefix"]}"')
+ 
++    # 覆盖既有产物（核心 --force）：与 GUI 的运行前覆盖确认同源
++    if params.get("force"):
++        parts.append("--force")
++
+     # 输出风格
+     if params.get("output_style") != "short":
+         parts.append(f"--output-style {params['output_style']}")
+diff --git a/src/maxtic_studio/theme.py b/src/maxtic_studio/theme.py
+index 6c7e3e3..011c5d5 100644
+--- a/src/maxtic_studio/theme.py
++++ b/src/maxtic_studio/theme.py
+@@ -115,7 +115,7 @@ def build_palette(t: Dict[str, str]):
+     pal.setColor(QPalette.ColorRole.ButtonText, c("text_1"))
+     pal.setColor(QPalette.ColorRole.PlaceholderText, c("text_2"))
+     pal.setColor(QPalette.ColorRole.Highlight, c("primary"))
+-    pal.setColor(QPalette.ColorRole.HighlightedText, QColor("#FFFFFF"))
++    pal.setColor(QPalette.ColorRole.HighlightedText, c("on_primary"))
+     pal.setColor(QPalette.ColorRole.Light, c("surface_alt"))
+     pal.setColor(QPalette.ColorRole.Midlight, c("surface_alt"))
+     pal.setColor(QPalette.ColorRole.Dark, c("border"))
+@@ -240,7 +240,7 @@ QLineEdit, QComboBox {{
+     border-radius: 6px;
+     padding: 2px 8px;
+     selection-background-color: {t["primary"]};
+-    selection-color: #FFFFFF;
++    selection-color: {t["on_primary"]};
+ }}
+ /* 旋钮类：不设垂直 padding，避免数值被裁切；高度统一由 metrics 落地 */
+ QSpinBox, QDoubleSpinBox {{
+@@ -249,7 +249,7 @@ QSpinBox, QDoubleSpinBox {{
+     border-radius: 6px;
+     padding: 0px 12px 0px 8px;
+     selection-background-color: {t["primary"]};
+-    selection-color: #FFFFFF;
++    selection-color: {t["on_primary"]};
+ }}
+ QSpinBox::up-button, QDoubleSpinBox::up-button {{
+     subcontrol-origin: border; subcontrol-position: top right;
+@@ -372,7 +372,7 @@ QPlainTextEdit#cliPreview {{
+     background: {t["surface_alt"]}; color: {t["text_1"]};
+     border: 1px solid {t["border"]}; border-radius: 6px;
+     selection-background-color: {t["primary"]};
+-    selection-color: #FFFFFF;
++    selection-color: {t["on_primary"]};
+ }}
+ 
+ /* ---- 日志（等宽，深色底，双主题稳定） ---- */
+@@ -380,7 +380,7 @@ QPlainTextEdit#log {{
+     background: {t["log_bg"]}; color: {t["log_fg"]};
+     border: 1px solid {t["border"]}; border-radius: 6px;
+     selection-background-color: {t["primary"]};
+-    selection-color: #FFFFFF;
++    selection-color: {t["on_primary"]};
+ }}
+ 
+ /* ---- 菜单 ---- */
+diff --git a/src/maxtic_studio/widgets/advanced_panel.py b/src/maxtic_studio/widgets/advanced_panel.py
+index 9adc483..5d56b6b 100644
+--- a/src/maxtic_studio/widgets/advanced_panel.py
++++ b/src/maxtic_studio/widgets/advanced_panel.py
+@@ -2,7 +2,7 @@
+ 
+ 默认所有参数与 CLI 完全一致。本面板作为主窗口「高级参数」页的内容直接展开，
+ 不再被外层 QTabWidget 二次包裹（消除"Tab 套 Tab"）。
+-运行模式（dry-run / HTML 报告）与 MCMC 分成两个语义清晰的 tab。
++运行模式（dry-run / HTML 报告 / 覆盖既有产物）与 MCMC 分成两个语义清晰的 tab。
+ """
+ 
+ from __future__ import annotations
+@@ -261,6 +261,12 @@ class AdvancedPanel(QWidget):
+         self.html_report_check.setChecked(True)
+         form.addRow(self.html_report_check)
+ 
++        # ：覆盖既有产物（核心 --force）。产物前缀默认取约束文件名，
++        # 没有这个开关时第二次运行只能拿到 FileExistsError。
++        self.force_check = self._checkbox("force")
++        self.force_check.setToolTip(_("force_hint"))
++        form.addRow(self.force_check)
++
+         form.addRow(QLabel(""))  # 底部留白
+ 
+         return w
+@@ -297,6 +303,10 @@ class AdvancedPanel(QWidget):
+         form = self._form(w)
+ 
+         self.incremental_check = self._checkbox("incremental")
++        # ：与 CLI / api.rank / Ranker / _default_params() 同为**默认开启**。
++        # 旧版这里漏了 setChecked(True)，新窗口的预览因此带 --no-incremental，
++        # 而点一次「重置默认」又变回勾选 —— 同一份默认值出现两种表现。
++        self.incremental_check.setChecked(True)
+         form.addRow(self.incremental_check)
+ 
+         self.checkpoint_edit = QLineEdit()
+@@ -416,6 +426,10 @@ class AdvancedPanel(QWidget):
+     def generate_html_report_val(self) -> bool:
+         return self.html_report_check.isChecked()
+ 
++    @property
++    def force_val(self) -> bool:
++        return self.force_check.isChecked()
++
+     @property
+     def mcmc_val(self) -> bool:
+         return self.mcmc_check.isChecked()
+@@ -480,6 +494,8 @@ class AdvancedPanel(QWidget):
+             self.dry_run_check.setChecked(bool(values["dry_run"]))
+         if "html_report" in values:
+             self.html_report_check.setChecked(bool(values["html_report"]))
++        if "force" in values:
++            self.force_check.setChecked(bool(values["force"]))
+         if "mcmc" in values:
+             self.mcmc_check.setChecked(bool(values["mcmc"]))
+         if "mcmc_iters" in values:
+diff --git a/src/maxtic_studio/widgets/input_panel.py b/src/maxtic_studio/widgets/input_panel.py
+index b407054..e607b2e 100644
+--- a/src/maxtic_studio/widgets/input_panel.py
++++ b/src/maxtic_studio/widgets/input_panel.py
+@@ -34,27 +34,44 @@ from .. import metrics as M
+ 
+ 
+ class _DropLineEdit(QLineEdit):
+-    """支持把文件或文件夹拖进来设值的 QLineEdit。"""
++    """支持把文件或文件夹拖进来设值的 QLineEdit。
++
++    ：不接受的拖拽必须 ``ignore()`` 并给出提示。旧实现无论拖进来的是
++    目录还是失效路径都 ``acceptProposedAction()``，但字段值不变 —— 表现为
++    "拖拽被接受了，却什么也没发生"。
++    """
+ 
+     def __init__(self, parent=None, is_dir: bool = False):
+         super().__init__(parent)
+         self._is_dir = is_dir
+         self.setAcceptDrops(True)
+ 
++    def _accepts(self, path: str) -> bool:
++        return os.path.isdir(path) if self._is_dir else os.path.isfile(path)
++
++    def _reject_hint(self) -> str:
++        return _("err_drop_not_dir") if self._is_dir else _("err_drop_not_file")
++
+     def dragEnterEvent(self, event: QDragEnterEvent):
+-        if event.mimeData().hasUrls():
++        urls = event.mimeData().urls() if event.mimeData().hasUrls() else []
++        path = urls[0].toLocalFile() if urls else ""
++        if path and self._accepts(path):
++            self.setToolTip("")
+             event.acceptProposedAction()
++        else:
++            self.setToolTip(self._reject_hint())
++            event.ignore()
+ 
+     def dropEvent(self, event: QDropEvent):
+-        urls = event.mimeData().urls()
+-        if urls:
+-            path = urls[0].toLocalFile()
+-            if self._is_dir:
+-                if os.path.isdir(path):
+-                    self.setText(path)
+-            elif os.path.isfile(path):
+-                self.setText(path)
++        urls = event.mimeData().urls() if event.mimeData().hasUrls() else []
++        path = urls[0].toLocalFile() if urls else ""
++        if path and self._accepts(path):
++            self.setText(path)
++            self.setToolTip("")
+             event.acceptProposedAction()
++        else:
++            self.setToolTip(self._reject_hint())
++            event.ignore()
+ 
+ 
+ def _set_error(widget, on: bool, tooltip: str = ""):
+@@ -281,8 +298,12 @@ class InputPanel(QWidget):
+         v = self.tree_edit.text().strip()
+         if not v:
+             _set_error(self.tree_edit, True, _("err_no_species_tree"))
+-        elif not os.path.isfile(v):
++        elif not os.path.exists(v):
+             _set_error(self.tree_edit, True, _("err_file_not_found").format(v))
++        elif not os.path.isfile(v):
++            # ：路径存在但不是文件（例如拖进来一个目录）——
++            # 说"文件不存在"会让用户去核对一个实际存在的路径
++            _set_error(self.tree_edit, True, _("err_not_a_file").format(v))
+         else:
+             _set_error(self.tree_edit, False)
+ 
+diff --git a/src/maxtic_studio/widgets/log_panel.py b/src/maxtic_studio/widgets/log_panel.py
+index 767dba5..e506365 100644
+--- a/src/maxtic_studio/widgets/log_panel.py
++++ b/src/maxtic_studio/widgets/log_panel.py
+@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
+     QApplication,
+     QFileDialog,
+     QHBoxLayout,
++    QMessageBox,
+     QPlainTextEdit,
+     QPushButton,
+     QVBoxLayout,
+@@ -141,5 +142,10 @@ class LogPanel(QWidget):
+             self, _("log_save"), "maxtic-studio.log", "Text (*.log *.txt)"
+         )
+         if path:
+-            with open(path, "w", encoding="utf-8") as f:
+-                f.write(self.text_edit.toPlainText())
++            # ：写失败（目录不存在 / 无权限 / 磁盘满）必须给提示，
++            # 旧实现对 OSError 没有任何兜底，异常一路冒到 Qt 事件循环。
++            try:
++                with open(path, "w", encoding="utf-8") as f:
++                    f.write(self.text_edit.toPlainText())
++            except OSError as exc:
++                QMessageBox.critical(self, _("app_title"), _("err_log_write").format(exc))
+diff --git a/src/maxtic_studio/widgets/result_panel.py b/src/maxtic_studio/widgets/result_panel.py
+index 78f8ef8..5b32b9b 100644
+--- a/src/maxtic_studio/widgets/result_panel.py
++++ b/src/maxtic_studio/widgets/result_panel.py
+@@ -240,12 +240,21 @@ class _ChartWidget(QWidget):
+         self._canvas.draw()
+ 
+     def save_figure(self, path: str) -> bool:
+-        """保存图表到文件（PNG / PDF 等，按扩展名）。"""
++        """保存图表到文件（PNG / PDF 等，按扩展名）。
++
++        返回 ``False`` 表示**没有可保存的图表**（matplotlib 不可用 / 画布未建立），
++        调用方必须据此提示用户，而不是静默不产出文件。
++        """
+         if self._canvas is None:
+             return False
+         self._canvas.figure.savefig(path, dpi=150)
+         return True
+ 
++    @property
++    def available(self) -> bool:
++        """图表是否可用（matplotlib 导入与后端初始化都成功）。"""
++        return not self._unavailable
++
+ 
+ class ResultPanel(QWidget):
+     """结果面板：指标卡 + 表格 + 图 + 报告按钮 + 空/错误态。"""
+@@ -259,6 +268,9 @@ class ResultPanel(QWidget):
+         self._elapsed = None
+         self._mode = self._MODE_EMPTY
+         self._error_text = ""
++        # 用户是否亲手调过列宽：调过之后 auto-fit 必须让位，否则下一次视口
++        # resize（或任何间接触发的 _fit_node_column）会把拖出来的宽度改回去
++        self._manual_columns = False
+         self._build_ui()
+         self._wire_links()
+ 
+@@ -391,17 +403,30 @@ class ResultPanel(QWidget):
+ 
+         # 视口尺寸变化时把剩余宽度分给节点标签列（不影响手动拖拽的 Interactive 语义）
+         self.table_view.viewport().installEventFilter(self)
++        # 表头上的鼠标按下 = 用户开始拖列宽：此后停止 auto-fit
++        self.table_view.horizontalHeader().installEventFilter(self)
+ 
+     def eventFilter(self, obj, event):
+         if obj is self.table_view.viewport() and event.type() == QEvent.Type.Resize:
+             self._fit_node_column()
++        elif (
++            obj is self.table_view.horizontalHeader()
++            and event.type() == QEvent.Type.MouseButtonPress
++        ):
++            # 用户接手列宽控制权：不再被 resize / 新行数据自动改回
++            self._manual_columns = True
+         return super().eventFilter(obj, event)
+ 
+     # ------------------------------------------------------------------
+     # 列宽
+     # ------------------------------------------------------------------
+     def _fit_columns(self) -> None:
+-        """按内容初始化各列宽度：内容列自适应，「节点标签」列吃掉剩余宽度。"""
++        """按内容初始化各列宽度：内容列自适应，「节点标签」列吃掉剩余宽度。
++
++        只在**新结果**到来时调用，因此顺带把"用户手动调过列宽"的标记复位
++        （新数据 → 重新初始化一次列宽是合理的）。
++        """
++        self._manual_columns = False
+         tv = self.table_view
+         for col in (0, 2, 3, 4):
+             tv.resizeColumnToContents(col)
+@@ -412,6 +437,9 @@ class ResultPanel(QWidget):
+ 
+     def _fit_node_column(self) -> None:
+         """把表格视口的剩余宽度分给「节点标签」列（保持可拖拽）。"""
++        if self._manual_columns:
++            # 用户拖过列宽后，视口 resize 不得再改写它
++            return
+         tv = self.table_view
+         fixed = sum(tv.columnWidth(c) for c in (0, 2, 3, 4))
+         avail = tv.viewport().width() - fixed
+@@ -433,6 +461,10 @@ class ResultPanel(QWidget):
+         self.chart_widget.update_chart(self.table_model.get_node_scores(), highlight_label=label)
+ 
+     def _set_empty_guide(self):
++        # ：空状态的字号/字体是设计令牌的一部分；dry-run 会把 placeholder
++        # 临时改成 10pt 等宽用于显示预检报告，清空结果时必须恢复，否则「还没有
++        # 结果」会永久停在等宽 10pt（旧实现只靠下一次切语言顺手改回来）。
++        self.placeholder.setFont(M.font(M.FONT_PRIMARY_PT))
+         self.placeholder.setText(_("empty_guide_title") + " " + _("empty_guide_steps"))
+ 
+     def retranslate(self):
+@@ -561,8 +593,11 @@ class ResultPanel(QWidget):
+ 
+     def _set_buttons(self, enabled: bool, report: bool = True):
+         self.btn_csv.setEnabled(enabled)
+-        self.btn_png.setEnabled(enabled)
+-        self.btn_pdf.setEnabled(enabled)
++        # ：没有图表可导出时，PNG/PDF 按钮必须禁用。旧实现无条件启用，
++        # 而 save_figure 在 matplotlib 不可用时返回 False → 点击静默不产出文件。
++        chart = self.chart_widget.available
++        self.btn_png.setEnabled(enabled and chart)
++        self.btn_pdf.setEnabled(enabled and chart)
+         self.btn_report.setEnabled(enabled and report)
+ 
+     # ------------------------------------------------------------------
+@@ -618,7 +653,8 @@ class ResultPanel(QWidget):
+         if path:
+             # 导出加异常兜底
+             try:
+-                self.chart_widget.save_figure(path)
++                if not self.chart_widget.save_figure(path):
++                    QMessageBox.warning(self, _("app_title"), _("chart_unavailable"))
+             except Exception as exc:
+                 QMessageBox.critical(self, _("app_title"), str(exc))
+ 
+@@ -629,6 +665,7 @@ class ResultPanel(QWidget):
+         if path:
+             # 导出加异常兜底
+             try:
+-                self.chart_widget.save_figure(path)
++                if not self.chart_widget.save_figure(path):
++                    QMessageBox.warning(self, _("app_title"), _("chart_unavailable"))
+             except Exception as exc:
+                 QMessageBox.critical(self, _("app_title"), str(exc))
+diff --git a/tests/test_confirmed_defects.py b/tests/test_confirmed_defects.py
+new file mode 100644
+index 0000000..5a3fe68
+--- /dev/null
++++ b/tests/test_confirmed_defects.py
+@@ -0,0 +1,661 @@
++#!/usr/bin/env python3
++"""22 个已确认缺陷（S-01 … S-22）的回归测试。
++
++每条缺陷都先在修复前实际复现过，这里把「复现条件」固化成断言，防止回退：
++
++* 高危：S-01 覆盖既有产物（--force）、S-02 运行期切语言并发两个引擎；
++* 中危：S-03 畸形配置兜底、S-04 图表导出、S-05 incremental 默认、
++  S-06 自动检测的 ARTra 类别、S-07 菜单重建泄漏 QAction；
++* 低危：S-08 路径文案、S-09 日志勾选态、S-10 状态标签、S-11 手动列宽、
++  S-12 日志保存、S-13 空状态字体、S-14 约束文件过滤器、S-15 目录输入提示、
++  S-16 配置文件里的无消费方参数、S-17 半成品 CLI 命令、S-18 非文件拖拽、
++  S-19 越界配置钳制、S-20 深色选中文字对比度、S-21 两阶段输出前置校验、
++  S-22 死文案。
++
++所有 GUI 用例跑在 Qt offscreen 平台上；示例数据先复制到 ``tmp_path``，
++以免把产物写进仓库的 ``examples/``（旧实现默认前缀取约束文件名）。
++"""
++
++import json
++import os
++import shutil
++import sys
++from pathlib import Path
++
++import pytest
++
++os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
++os.environ.setdefault("QT_LOGGING_RULES", "*.debug=false;qt.qpa.fonts=false")
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / "src"))
++
++pytest.importorskip("PySide6", reason="PySide6 未安装")
++
++from PySide6.QtCore import QEvent, QMimeData, QObject, QPointF, QUrl, Qt, Signal  # noqa: E402
++from PySide6.QtGui import QDropEvent  # noqa: E402
++from PySide6.QtWidgets import (  # noqa: E402
++    QApplication,
++    QFileDialog,
++    QMessageBox,
++)
++
++from maxtic_studio import params as P  # noqa: E402
++from maxtic_studio import theme  # noqa: E402
++from maxtic_studio.i18n import _, get_language, set_language  # noqa: E402
++from maxtic_studio.main_window import MainWindow  # noqa: E402
++
++DATA = ROOT / "tests" / "data"
++TREE_SRC = DATA / "minitree.tree"
++CONS_SRC = DATA / "Cyano_CUTConstraints.tsv"
++
++
++@pytest.fixture(scope="module")
++def qapp():
++    return QApplication.instance() or QApplication(sys.argv)
++
++
++@pytest.fixture()
++def data(tmp_path):
++    """把示例数据复制到临时目录（产物默认写在约束文件旁边）。"""
++    tree = tmp_path / "minitree.tree"
++    cons = tmp_path / "Cyano_CUTConstraints.tsv"
++    shutil.copyfile(TREE_SRC, tree)
++    shutil.copyfile(CONS_SRC, cons)
++    return {"tree": tree, "cons": cons, "dir": tmp_path}
++
++
++@pytest.fixture()
++def win(qapp, data):
++    set_language("zh")
++    w = MainWindow()
++    set_language("zh")  # QSettings 里可能存着上次的语言
++    w.input_panel.tree_edit.setText(str(data["tree"]))
++    w.input_panel.cons_list.addItem(str(data["cons"]))
++    yield w
++    w.close()
++    set_language("zh")
++
++
++class _FakeEngine(QObject):
++    """替身引擎：只记录被启动的参数，不真的跑 api.rank。"""
++
++    log_message = Signal(str)
++    finished_ok = Signal(object, float)
++    finished_err = Signal(str)
++    cancelled = Signal()
++    stage_changed = Signal(str)
++
++    instances = []
++
++    def __init__(self, params, parent=None):
++        super().__init__(parent)
++        self.params = params
++        self.running = True
++        self.cancelled_called = False
++        _FakeEngine.instances.append(self)
++
++    def start(self):
++        pass
++
++    def isRunning(self):
++        return self.running
++
++    def cancel(self):
++        self.cancelled_called = True
++        self.running = False
++
++    def requestInterruption(self):
++        pass
++
++    def wait(self, ms=None):
++        self.running = False
++        return True
++
++
++@pytest.fixture()
++def fake_engine(monkeypatch):
++    import maxtic_studio.main_window as MW
++
++    _FakeEngine.instances = []
++    monkeypatch.setattr(MW, "RunEngine", _FakeEngine)
++    return _FakeEngine
++
++
++def _patch_file_dialog(monkeypatch, method, value):
++    monkeypatch.setattr(QFileDialog, method, staticmethod(lambda *a, **k: value))
++
++
++def _record_popups(monkeypatch, answer=QMessageBox.StandardButton.Yes):
++    """把所有 QMessageBox 静态入口替换成记录器（默认回答 Yes）。"""
++    calls = []
++    for name in ("warning", "critical", "information", "question"):
++
++        def make(kind):
++            def f(*args, **kwargs):
++                calls.append(
++                    (kind, args[1] if len(args) > 1 else "", args[2] if len(args) > 2 else "")
++                )
++                return answer
++
++            return staticmethod(f)
++
++        monkeypatch.setattr(QMessageBox, name, make(name))
++    return calls
++
++
++# =========================================================================
++# 高危
++# =========================================================================
++def test_s01_existing_outputs_are_detected_and_force_is_exposed(win, data):
++    """S-01：产物已存在时要能被发现，并且有 --force 这个出口。
++
++    产物前缀默认取**第一个约束文件路径**，核心的覆盖守卫是 --force 语义：
++    跨进程（重启 Studio / 先跑过 CLI）的第二次运行只会拿到 FileExistsError。
++    """
++    params = win._collect_all_params()
++    assert P.resolved_output_prefix(params) == str(data["cons"])
++    assert P.existing_output_files(params) == []
++
++    # GUI 里必须有该开关（修复前完全不存在）
++    assert hasattr(win.advanced_panel, "force_check")
++    assert win.advanced_panel.force_val is False  # 默认与 CLI 一致：不覆盖
++
++    for suffix in ("short",):
++        for s in P.OUTPUT_SUFFIXES[suffix][:3]:
++            Path(str(data["cons"]) + s).write_text("x", encoding="utf-8")
++    found = P.existing_output_files(params)
++    assert len(found) == 3
++
++    cmd = P.params_to_cli_command(params)
++    assert "--force" not in cmd
++    assert "--force" in P.params_to_cli_command(dict(params, force=True))
++
++
++def test_s01_second_run_asks_to_overwrite_then_passes_force(win, data, fake_engine, monkeypatch):
++    """S-01：第二次运行弹出覆盖确认，确认后本次运行带 force=True。"""
++    for s in P.OUTPUT_SUFFIXES["short"][:3]:
++        Path(str(data["cons"]) + s).write_text("x", encoding="utf-8")
++
++    calls = _record_popups(monkeypatch, QMessageBox.StandardButton.Yes)
++    win._on_run()
++    assert len(fake_engine.instances) == 1, "覆盖确认后应启动一个引擎"
++    assert fake_engine.instances[0].params["force"] is True
++    assert any(c[0] == "question" for c in calls)
++    # 控件同步：CLI 预览与本次实际参数一致
++    assert win.advanced_panel.force_val is True
++
++
++def test_s01_overwrite_can_be_declined(win, data, fake_engine, monkeypatch):
++    """S-01：拒绝覆盖时不启动引擎（等价 CLI 不加 --force）。"""
++    for s in P.OUTPUT_SUFFIXES["short"][:3]:
++        Path(str(data["cons"]) + s).write_text("x", encoding="utf-8")
++    _record_popups(monkeypatch, QMessageBox.StandardButton.No)
++    win._on_run()
++    assert fake_engine.instances == []
++
++
++def test_s01_overwrite_prompt_skipped_for_dry_run(win, data, fake_engine, monkeypatch):
++    """S-01：dry-run 不写三件套产物，不应弹覆盖确认。"""
++    for s in P.OUTPUT_SUFFIXES["short"][:3]:
++        Path(str(data["cons"]) + s).write_text("x", encoding="utf-8")
++    win.advanced_panel.dry_run_check.setChecked(True)
++    calls = _record_popups(monkeypatch)
++    win._on_run()
++    assert len(fake_engine.instances) == 1
++    assert not any(c[0] == "question" for c in calls)
++
++
++def test_s01_force_really_unblocks_the_core_guard(win, data):
++    """S-01：force 参数确实能越过核心的 FileExistsError（而不是只加个控件）。"""
++    from maxtic_next import api
++
++    params = win._collect_all_params()
++    params.update(html_report=False, print_summary=False)
++    prefix = str(data["cons"])
++    for s in P.OUTPUT_SUFFIXES["short"][:3]:
++        Path(prefix + s).write_text("stale", encoding="utf-8")
++
++    with pytest.raises(FileExistsError):
++        api.rank(**params)
++    api.rank(**dict(params, force=True))  # 不抛即通过
++
++
++def test_s02_run_is_not_reentrant_and_language_switch_keeps_it_locked(
++    win, fake_engine, monkeypatch
++):
++    """S-02：运行中切语言后「开始」必须仍然不可用，且不允许并发引擎。"""
++    _record_popups(monkeypatch)
++    win._on_run()
++    assert len(fake_engine.instances) == 1
++
++    win._switch_language("en")
++    assert win.action_start.isEnabled() is False, "切语言后菜单「开始」被重新启用"
++    assert win.btn_run.isEnabled() is False
++
++    win._on_run()  # 菜单/快捷键路径
++    win.btn_run.click()  # 工具条路径（即使被强制触发）
++    assert len(fake_engine.instances) == 1, "运行中又启动了第二个 RunEngine"
++    assert win._engine is fake_engine.instances[0]
++
++    # 取消只作用于唯一的那个引擎
++    win._on_cancel()
++    assert fake_engine.instances[0].cancelled_called is True
++
++
++def test_s02_state_restored_after_finish(win, fake_engine, monkeypatch):
++    """S-02：运行结束（或取消）后入口恢复可用。"""
++    _record_popups(monkeypatch)
++    win._on_run()
++    engine = fake_engine.instances[0]
++    engine.running = False
++    win._on_cancelled()
++    assert win.btn_run.isEnabled() is True
++    assert win.action_start.isEnabled() is True
++    win._switch_language("en")
++    assert win.action_start.isEnabled() is True
++
++
++# =========================================================================
++# 中危
++# =========================================================================
++@pytest.mark.parametrize(
++    "body",
++    [
++        '{"seed": "abc"}',
++        '{"constraints_path": 5}',
++        "[1, 2, 3]",
++        '{"from_tool": 5}',
++        '{"mcmc_iters": "many"}',
++    ],
++)
++def test_s03_malformed_config_is_reported_without_partial_load(win, monkeypatch, tmp_path, body):
++    """S-03：畸形配置必须弹窗、且界面不被半加载（旧实现抛未捕获 TypeError）。"""
++    cfg = tmp_path / "bad.json"
++    cfg.write_text(body, encoding="utf-8")
++    _patch_file_dialog(monkeypatch, "getOpenFileName", (str(cfg), ""))
++    calls = _record_popups(monkeypatch)
++
++    before = (win.input_panel.species_tree, win.input_panel.constraints)
++    win._open_config()  # 不得抛异常
++    assert calls and calls[0][0] == "critical"
++    assert (win.input_panel.species_tree, win.input_panel.constraints) == before
++
++
++def test_s03_valid_config_still_loads(win, monkeypatch, tmp_path, data):
++    """S-03 反例守卫：合法配置仍要能正常加载。"""
++    cfg = tmp_path / "ok.json"
++    cfg.write_text(
++        json.dumps({"species_tree_path": str(data["tree"]), "seed": 7, "temperature": 0.01}),
++        encoding="utf-8",
++    )
++    _patch_file_dialog(monkeypatch, "getOpenFileName", (str(cfg), ""))
++    calls = _record_popups(monkeypatch)
++    win._open_config()
++    assert calls == []
++    assert win.input_panel.species_tree == str(data["tree"])
++    assert win.input_panel.seed == 7
++
++
++def test_s04_chart_export_disabled_when_matplotlib_unavailable(win, monkeypatch, tmp_path):
++    """S-04：matplotlib 不可用时 PNG/PDF 不得可点，点击也不能静默失败。"""
++    import maxtic_studio.widgets.result_panel as RP
++
++    monkeypatch.setattr(
++        RP, "_ensure_matplotlib", lambda: (_ for _ in ()).throw(ImportError("no matplotlib"))
++    )
++
++    class _R:
++        best_order = ["a", "b"]
++        values = {"input": 1.0, "greedy": 1.0, "mixing": 1.0}
++        informative_lines = []
++        conflicting_lines = []
++        dry_run_report = ""
++        html_report_file = ""
++        html_report_file_en = ""
++
++    win.result_panel.update_result(_R())
++    assert win.result_panel.chart_widget.available is False
++    assert win.result_panel.btn_png.isEnabled() is False
++    assert win.result_panel.btn_pdf.isEnabled() is False
++
++    target = tmp_path / "chart.png"
++    _patch_file_dialog(monkeypatch, "getSaveFileName", (str(target), ""))
++    calls = _record_popups(monkeypatch)
++    win.result_panel._export_png()
++    assert not target.exists()
++    assert calls and calls[0][0] == "warning", "导出失败必须给出提示"
++
++
++def test_s05_incremental_default_matches_cli(win):
++    """S-05：初始「增量 scoring」必须勾选，与 CLI/API/_default_params 一致。"""
++    assert win.advanced_panel.incremental_check.isChecked() is True
++    params = win._collect_all_params()
++    assert params["incremental"] is True
++    assert "--no-incremental" not in P.params_to_cli_command(params)
++
++    win._reset_defaults()
++    assert win.advanced_panel.incremental_check.isChecked() is True
++
++
++def test_s06_auto_tool_emits_artra_kind_in_cli_preview(win):
++    """S-06：适配器选「自动检测」时，ARTra 转移类别也要出现在可复现命令里。"""
++    win.advanced_panel._select_adapter_tool("auto")
++    win.advanced_panel.artra_kind_combo.setCurrentText("replacing")
++    params = win._collect_all_params()
++    assert params["artra_transfer_kind"] == "replacing"
++    cmd = P.params_to_cli_command(params)
++    assert "--from auto" in cmd
++    assert "--artra-transfer-kind replacing" in cmd
++    # 未启用适配器时照样不输出（避免回退成"无处不输出"）
++    win.advanced_panel._select_adapter_tool("none")
++    assert "--artra-transfer-kind" not in P.params_to_cli_command(win._collect_all_params())
++
++
++def test_s07_language_switch_does_not_rebuild_menus(win):
++    """S-07：切语言不得累积 QAction（旧实现两次切换后 73 个、Ctrl+R 三份）。"""
++    from PySide6.QtGui import QAction
++
++    base = len(win.findChildren(QAction))
++    for lang in ("en", "zh", "en", "zh"):
++        win._switch_language(lang)
++    after = len(win.findChildren(QAction))
++    assert after == base, f"QAction 数量从 {base} 涨到 {after}"
++
++    ctrl_r = [a for a in win.findChildren(QAction) if a.shortcut().toString() == "Ctrl+R"]
++    assert len(ctrl_r) == 1
++
++
++# =========================================================================
++# 低危
++# =========================================================================
++def test_s08_missing_tree_message_shows_the_path(win, monkeypatch):
++    """S-08：缺失物种树的提示要显示路径，而不是内部键名 species_tree。"""
++    win.input_panel.tree_edit.setText("/tmp/definitely-missing-tree.nwk")
++    calls = _record_popups(monkeypatch)
++    win._on_run()
++    assert calls and calls[0][0] == "warning"
++    msg = str(calls[0][2])
++    assert "species_tree" not in msg
++    assert "/tmp/definitely-missing-tree.nwk" in msg
++
++
++def test_s09_hidden_log_stays_unchecked_after_language_switch(win):
++    """S-09：日志隐藏后切语言，菜单勾选态必须仍然反映真实可见性。"""
++    win.action_toggle_log.setChecked(False)
++    win._switch_language("en")
++    assert win.log_panel.isVisible() is False
++    assert win.action_toggle_log.isChecked() is False
++    win.action_toggle_log.setChecked(True)
++    win._switch_language("zh")
++    assert win.action_toggle_log.isChecked() is True
++
++
++def test_s10_status_label_keeps_its_meaning_across_languages(win):
++    """S-10：切语言不得把「完成 / 出错」重置为「就绪」。"""
++    win._set_status("status_done")
++    win._switch_language("en")
++    assert win.status_label.text() == _("status_done")
++    win._switch_language("zh")
++    assert win.status_label.text() == _("status_done")
++
++    win._set_status("status_error")
++    win._switch_language("en")
++    assert win.status_label.text() == _("status_error")
++
++
++def test_s11_manual_column_widths_survive_viewport_resize(win):
++    """S-11：用户拖过的列宽不得被 resize 的 auto-fit 覆盖。"""
++    rp = win.result_panel
++
++    class _R:
++        best_order = ["a", "b", "c"]
++        values = {"input": 1.0, "greedy": 1.0, "mixing": 1.0}
++        informative_lines = []
++        conflicting_lines = []
++        dry_run_report = ""
++        html_report_file = ""
++        html_report_file_en = ""
++
++    win.show()
++    QApplication.instance().processEvents()
++    rp.update_result(_R())
++    QApplication.instance().processEvents()
++
++    # 用户按下表头（开始拖列宽）
++    rp.eventFilter(rp.table_view.horizontalHeader(), QEvent(QEvent.Type.MouseButtonPress))
++    rp.table_view.setColumnWidth(1, 150)
++    rp.table_view.setColumnWidth(0, 200)
++
++    rp.eventFilter(rp.table_view.viewport(), QEvent(QEvent.Type.Resize))
++    assert rp.table_view.columnWidth(1) == 150
++    assert rp.table_view.columnWidth(0) == 200
++
++    # 新结果到来时重新初始化一次（这是合理的）
++    rp.update_result(_R())
++    assert rp._manual_columns is False
++
++
++def test_s12_log_save_failure_is_reported(win, monkeypatch):
++    """S-12：日志写失败要弹提示，不得抛未捕获异常。"""
++    _patch_file_dialog(monkeypatch, "getSaveFileName", ("/nonexistent-dir-xyz/a.log", ""))
++    calls = _record_popups(monkeypatch)
++    win.log_panel._save_log()
++    assert calls and calls[0][0] == "critical"
++
++
++def test_s13_empty_state_font_restored_after_dry_run(win):
++    """S-13：dry-run 用过等宽 10pt 后，空状态要回到设计字号。"""
++    from maxtic_studio import metrics as M
++
++    rp = win.result_panel
++
++    class _Dry:
++        best_order = []
++        values = {}
++        informative_lines = []
++        conflicting_lines = []
++        dry_run_report = "dry ok"
++        html_report_file = ""
++        html_report_file_en = ""
++
++    fresh = rp.placeholder.font().pointSize()
++    rp.update_result(_Dry())
++    assert rp.placeholder.font().pointSize() == M.FONT_MONO_PT
++    rp.show_empty()
++    assert rp.placeholder.font().pointSize() == max(fresh, M.FONT_PRIMARY_PT)
++
++
++@pytest.mark.parametrize("lang", ["zh", "en"])
++def test_s14_constraints_filter_covers_adapter_formats(lang):
++    """S-14：约束文件过滤器要包含上游输出格式（.uml_rec / .xml / .tgz）。"""
++    set_language(lang)
++    try:
++        filt = _("constraints_filter")
++    finally:
++        set_language("zh")
++    for ext in (".tsv", ".uml_rec", ".xml", ".tgz"):
++        assert ext in filt, f"{lang}: 过滤器缺少 {ext}"
++
++
++def test_s15_directory_input_says_it_is_not_a_file(win, data):
++    """S-15：拖入目录时不能说「文件不存在」（路径其实存在）。"""
++    win.input_panel.tree_edit.setText(str(data["dir"]))
++    tip = win.input_panel.tree_edit.toolTip()
++    assert "文件不存在" not in tip
++    assert "目录" in tip
++
++    with pytest.raises(P.ValidationError) as exc:
++        P.collect_params(species_tree=str(data["dir"]), constraints=[str(data["cons"])])
++    assert str(exc.value).startswith("err_not_a_file:")
++
++
++def test_s16_saved_config_drops_unconsumed_adapter_params(win, monkeypatch, tmp_path):
++    """S-16：没有消费方的适配器参数不得写进配置文件（与手册一致）。"""
++    target = tmp_path / "cfg.json"
++    _patch_file_dialog(monkeypatch, "getSaveFileName", (str(target), ""))
++    _record_popups(monkeypatch)
++
++    win.advanced_panel._select_adapter_tool("none")
++    win._save_config()
++    saved = json.loads(target.read_text(encoding="utf-8"))
++    for key in (
++        "ale_min_support",
++        "ale_min_family_size",
++        "ale_cache_dir",
++        "ale_source",
++        "ale_parallel",
++        "artra_transfer_kind",
++        "adapter_min_endpoint_hit_rate",
++        "adapter_quiet",
++    ):
++        assert key not in saved, f"未启用适配器却写入了 {key}"
++
++    # 启用 ALE 时：通用 5 项 + 来源口径写入，端点命中率（ALE 不读）仍不写
++    win.advanced_panel._select_adapter_tool("ale")
++    win._save_config()
++    saved = json.loads(target.read_text(encoding="utf-8"))
++    assert saved["from_tool"] == "ale"
++    assert "ale_min_support" in saved and "ale_source" in saved
++    assert "adapter_min_endpoint_hit_rate" not in saved
++    assert "artra_transfer_kind" not in saved
++
++
++def test_s17_half_baked_config_has_no_broken_cli_command(win, monkeypatch, tmp_path):
++    """S-17：还没选物种树时不得写出 `maxtic-next ""` 这种半成品命令。"""
++    target = tmp_path / "empty.json"
++    _patch_file_dialog(monkeypatch, "getSaveFileName", (str(target), ""))
++    _record_popups(monkeypatch)
++    win.input_panel.tree_edit.setText("")
++    win.input_panel.cons_list.clear()
++    win._save_config()
++    saved = json.loads(target.read_text(encoding="utf-8"))
++    assert "_cli_command" not in saved
++
++    # 有输入时照常写命令，且命令里没有空字符串占位
++    win.input_panel.tree_edit.setText(str(ROOT / "examples" / "minitree.tree"))
++    win.input_panel.cons_list.addItem(str(ROOT / "examples" / "Cyano_CUTConstraints.tsv"))
++    win._save_config()
++    saved = json.loads(target.read_text(encoding="utf-8"))
++    assert saved["_cli_command"].startswith('maxtic-next "')
++    assert '""' not in saved["_cli_command"]
++
++
++def test_s18_dropping_a_directory_is_rejected_not_silently_ignored(win, data):
++    """S-18：拖入非文件必须被拒绝（旧实现接受动作但什么都不做）。"""
++    before = win.input_panel.tree_edit.text()
++    mime = QMimeData()
++    mime.setUrls([QUrl.fromLocalFile(str(data["dir"]))])
++    event = QDropEvent(
++        QPointF(5, 5),
++        Qt.DropAction.CopyAction,
++        mime,
++        Qt.MouseButton.LeftButton,
++        Qt.KeyboardModifier.NoModifier,
++    )
++    win.input_panel.tree_edit.dropEvent(event)
++    assert event.isAccepted() is False
++    assert win.input_panel.tree_edit.text() == before, "被拒绝的拖拽不得改动字段"
++    assert win.input_panel.tree_edit.toolTip()
++
++    # 拖入文件仍然要生效
++    mime2 = QMimeData()
++    mime2.setUrls([QUrl.fromLocalFile(str(data["tree"]))])
++    event2 = QDropEvent(
++        QPointF(5, 5),
++        Qt.DropAction.CopyAction,
++        mime2,
++        Qt.MouseButton.LeftButton,
++        Qt.KeyboardModifier.NoModifier,
++    )
++    win.input_panel.tree_edit.dropEvent(event2)
++    assert event2.isAccepted() is True
++    assert win.input_panel.tree_edit.text() == str(data["tree"])
++
++
++@pytest.mark.parametrize(
++    "payload",
++    [
++        {"temperature": 1e9},
++        {"threshold_constraints": 5},
++        {"seed": 999999999999},
++        {"random_type": 9},
++        {"incremental": "yes"},
++    ],
++)
++def test_s19_out_of_range_config_is_reported_not_clamped(win, monkeypatch, tmp_path, payload):
++    """S-19：越界配置必须报错，不得静默钳制（或直接 OverflowError）。"""
++    cfg = tmp_path / "range.json"
++    cfg.write_text(json.dumps(payload), encoding="utf-8")
++    _patch_file_dialog(monkeypatch, "getOpenFileName", (str(cfg), ""))
++    calls = _record_popups(monkeypatch)
++
++    before = (win.input_panel.temperature, win.input_panel.threshold_constraints)
++    win._open_config()
++    assert calls and calls[0][0] == "critical"
++    assert (win.input_panel.temperature, win.input_panel.threshold_constraints) == before
++
++
++def test_s20_dark_selection_text_contrast():
++    """S-20：深色主题的高亮文字必须达到可读对比度（旧值 2.23:1）。"""
++
++    def _lum(hexcolor):
++        c = hexcolor.lstrip("#")
++        rgb = [int(c[i : i + 2], 16) / 255 for i in (0, 2, 4)]
++        rgb = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in rgb]
++        return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
++
++    def _ratio(a, b):
++        la, lb = _lum(a), _lum(b)
++        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
++
++    for dark in (False, True):
++        tokens = theme.theme_tokens(dark)
++        assert _ratio(tokens["on_primary"], tokens["primary"]) >= 4.5
++        qss = theme._qss(tokens)
++        # 选中文字必须取自令牌，而不是写死白色
++        assert "selection-color: " + tokens["on_primary"] in qss
++        if tokens["on_primary"].upper() != "#FFFFFF":
++            assert "selection-color: #FFFFFF" not in qss
++
++    # QPalette 里的 HighlightedText 也必须同源（否则原生绘制的控件仍是低对比）
++    from PySide6.QtGui import QPalette
++
++    pal = theme.build_palette(theme.theme_tokens(True))
++    assert pal.color(QPalette.ColorRole.HighlightedText).name().lower() == (
++        theme.theme_tokens(True)["on_primary"].lower()
++    )
++
++
++def test_s21_constraints_out_requires_an_adapter(tmp_path, data):
++    """S-21：两阶段约束输出在原生模式下必须被 GUI 前置拒绝。"""
++    with pytest.raises(P.ValidationError) as exc:
++        P.collect_params(
++            species_tree=str(data["tree"]),
++            constraints=[str(data["cons"])],
++            from_tool=None,
++            constraints_out=str(tmp_path / "out.tsv"),
++        )
++    assert "err_constraints_out_needs_adapter" in str(exc.value)
++
++    # 适配器模式下照常通过
++    ok = P.collect_params(
++        species_tree=str(data["tree"]),
++        constraints=[str(data["cons"])],
++        from_tool="ale",
++        constraints_out=str(tmp_path / "out.tsv"),
++    )
++    assert ok["constraints_out"] == str(tmp_path / "out.tsv")
++
++
++def test_s22_unused_stage_copy_is_gone():
++    """S-22：stage_loading_tree / stage_ranking 从来没有发出点。"""
++    from maxtic_studio import i18n
++    from maxtic_studio.main_window import _STAGE_KEYS
++
++    for key in ("stage_loading_tree", "stage_ranking"):
++        assert key not in i18n._ZH
++        assert key not in i18n._EN
++        assert key not in _STAGE_KEYS
++    assert _STAGE_KEYS <= set(i18n._ZH)
++    assert get_language() in ("zh", "en")

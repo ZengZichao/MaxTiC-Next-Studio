@@ -54,7 +54,10 @@ _ZH: Dict[str, str] = {
     "species_tree": "物种树",
     "species_tree_filter": "Newick 树文件 (*.tree *.nwk *.newick *.tre);;所有文件 (*)",
     "constraints": "约束",
-    "constraints_filter": "约束文件 (*.tsv *.txt *.csv);;所有文件 (*)",
+    # 上游输出格式也要能选：ALE 的 .uml_rec、RANGER/ARTra/ecceTERA 的 .xml、官方示例的 .tgz/.gz
+    "constraints_filter": (
+        "约束文件 (*.tsv *.txt *.csv *.uml_rec *.xml *.tgz *.tar.gz *.gz);;所有文件 (*)"
+    ),
     "button_browse": "浏览…",
     "button_add": "+ 添加",
     "button_remove": "- 删除",
@@ -127,6 +130,11 @@ _ZH: Dict[str, str] = {
     "target_clade_ancestor_map": "外部祖先映射到根",
     "dry_run": "仅预检不运行",
     "generate_html_report": "生成交互式 HTML 报告",
+    "force": "覆盖既有产物（--force）",
+    "force_hint": (
+        "产物前缀默认取约束文件名；同名产物已存在时，核心只有在 --force 下才允许覆盖。"
+        "勾选后不再逐次询问，等价于 CLI 的 --force。"
+    ),
     "mcmc": "开启 MCMC 采样",
     "mcmc_iters": "MCMC 迭代次数",
     "mcmc_temperature": "MCMC 温度",
@@ -146,10 +154,12 @@ _ZH: Dict[str, str] = {
     "status_done": "完成",
     "status_error": "出错",
     "status_cancelled": "已取消",
-    "stage_loading_tree": "加载物种树…",
-    "stage_ranking": "排名中…",
     "stage_running": "运行中…",
     "stage_render": "渲染结果…",
+    "run_already_running": "已有任务在运行，请先等待完成或取消。",
+    "confirm_overwrite_outputs": (
+        "以下产物文件已存在，核心默认拒绝覆盖：\n{}\n\n是否覆盖它们（等价 CLI --force）？"
+    ),
     "error_card_hint": "详情见底部日志。可尝试修正红色标记的输入。",
     # ---- 日志面板 ----
     "group_log": "日志",
@@ -212,6 +222,7 @@ _ZH: Dict[str, str] = {
     "err_no_species_tree": "请选择物种树文件",
     "err_no_constraints": "请添加至少一个约束文件",
     "err_file_not_found": "文件不存在: {}",
+    "err_not_a_file": "路径不是文件（可能是个目录）: {}",
     "err_seed_negative": "随机种子不能为负数",
     "err_temperature_zero": "温度必须大于 0",
     # ：与 CLI 同口径的参数域校验
@@ -227,9 +238,18 @@ _ZH: Dict[str, str] = {
     "err_ale_source": "ALE 约束来源只能是 rec 或 trf",
     "err_min_endpoint_hit_rate": ("上游端点命中率阈值 min-endpoint-hit-rate 必须落在 [0, 1]"),
     "err_output_style": "输出命名风格只能是 short 或 legacy",
+    "err_constraints_out_needs_adapter": (
+        "「约束输出路径（两阶段）」只在启用上游适配器时有效："
+        "请先在「上游适配器」页选择工具（--from <tool>），或清空该路径"
+    ),
     "err_invalid_number": "无效的数值: {}",
     "err_config_read": "配置文件读取失败：{}",
+    "err_config_not_object": "配置文件格式错误：顶层必须是一个 JSON 对象（{…}）",
+    "err_config_bad_value": "配置文件取值不合法或超出界面可承载范围：{}",
     "err_config_write": "配置文件保存失败：{}",
+    "err_log_write": "日志保存失败：{}",
+    "err_drop_not_file": "只能拖入文件（当前拖入的是目录或不可用路径）",
+    "err_drop_not_dir": "只能拖入文件夹",
     "err_demo_missing": "示例文件未找到:\n{}\n{}",
     "log_cancel_requested": "已请求取消：将在局部搜索的下一次迭代边界停止。",
     "log_cancel_unsupported": (
@@ -290,7 +310,9 @@ _EN: Dict[str, str] = {
     "species_tree": "Species Tree",
     "species_tree_filter": "Newick tree files (*.tree *.nwk *.newick *.tre);;All files (*)",
     "constraints": "Constraints",
-    "constraints_filter": "Constraint files (*.tsv *.txt *.csv);;All files (*)",
+    "constraints_filter": (
+        "Constraint files (*.tsv *.txt *.csv *.uml_rec *.xml *.tgz *.tar.gz *.gz);;All files (*)"
+    ),
     "button_browse": "Browse…",
     "button_add": "+ Add",
     "button_remove": "- Remove",
@@ -372,6 +394,12 @@ _EN: Dict[str, str] = {
     "target_clade_ancestor_map": "Map external ancestors to root",
     "dry_run": "Dry-run only (no actual ranking)",
     "generate_html_report": "Generate interactive HTML report",
+    "force": "Overwrite existing outputs (--force)",
+    "force_hint": (
+        "The output prefix defaults to the constraint filename; the core only "
+        "overwrites an existing product when --force is given. Tick this to skip "
+        "the per-run confirmation (equivalent to the CLI --force)."
+    ),
     "mcmc": "Enable MCMC sampling",
     "mcmc_iters": "MCMC Iterations",
     "mcmc_temperature": "MCMC Temperature",
@@ -391,10 +419,13 @@ _EN: Dict[str, str] = {
     "status_done": "Done",
     "status_error": "Error",
     "status_cancelled": "Cancelled",
-    "stage_loading_tree": "Loading species tree…",
-    "stage_ranking": "Ranking…",
     "stage_running": "Running…",
     "stage_render": "Rendering results…",
+    "run_already_running": "A task is already running — wait for it to finish or cancel it.",
+    "confirm_overwrite_outputs": (
+        "These product files already exist and the core refuses to overwrite them "
+        "by default:\n{}\n\nOverwrite them (equivalent to CLI --force)?"
+    ),
     "error_card_hint": "See the log below. Fix the highlighted inputs.",
     # ---- log panel ----
     "group_log": "Log",
@@ -462,6 +493,7 @@ _EN: Dict[str, str] = {
     "err_no_species_tree": "Please select a species tree file",
     "err_no_constraints": "Please add at least one constraint file",
     "err_file_not_found": "File not found: {}",
+    "err_not_a_file": "Path is not a file (maybe a directory): {}",
     "err_seed_negative": "Random seed cannot be negative",
     "err_temperature_zero": "Temperature must be greater than 0",
     "err_random_type": "random-type must be one of 0 / 1 / 2",
@@ -477,9 +509,21 @@ _EN: Dict[str, str] = {
     "err_ale_source": "ALE constraint source must be rec or trf",
     "err_min_endpoint_hit_rate": ("min-endpoint-hit-rate must lie in the closed interval [0, 1]"),
     "err_output_style": "Output naming style must be short or legacy",
+    "err_constraints_out_needs_adapter": (
+        "The two-phase constraints output path only applies with an upstream "
+        "adapter: pick a tool (--from <tool>) on the Upstream Adapters page, "
+        "or clear that path"
+    ),
     "err_invalid_number": "Invalid number: {}",
     "err_config_read": "Failed to read configuration file: {}",
+    "err_config_not_object": (
+        "Malformed configuration file: the top level must be a JSON object ({…})"
+    ),
+    "err_config_bad_value": "Invalid or out-of-range configuration value: {}",
     "err_config_write": "Failed to save configuration file: {}",
+    "err_log_write": "Failed to save the log: {}",
+    "err_drop_not_file": "Only files can be dropped here (got a directory or a bad path)",
+    "err_drop_not_dir": "Only folders can be dropped here",
     "err_demo_missing": "Example files not found:\n{}\n{}",
     "log_cancel_requested": (
         "Cancellation requested: stopping at the next local-search iteration boundary."
