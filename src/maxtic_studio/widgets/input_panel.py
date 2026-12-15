@@ -229,6 +229,9 @@ class InputPanel(QWidget):
         self.dist_spin.setDecimals(2)
         self.dist_spin.setSingleStep(0.5)
         self.dist_spin.setValue(0.0)
+        # ：只对带 distance 列的约束生效；适配器输出若整体没有距离，
+        # 核心会直接报错（不再静默忽略），这里给出可读提示。
+        self.dist_spin.setToolTip(_("min_transfer_distance_hint"))
         # buddy 关联
         self.lbl_min_transfer_distance.setBuddy(self.dist_spin)
         core_form.addRow(self.lbl_min_transfer_distance, self.dist_spin)
@@ -379,6 +382,7 @@ class InputPanel(QWidget):
         self.lbl_demo.setText(_("demo_hint"))
         self.tree_edit.setPlaceholderText(_("species_tree"))
         self.output_prefix_edit.setPlaceholderText(_("output_prefix_hint"))
+        self.dist_spin.setToolTip(_("min_transfer_distance_hint"))
 
     # ------------------------------------------------------------------
     # 取值

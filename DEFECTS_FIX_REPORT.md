@@ -1,14 +1,17 @@
-# MaxTiC-Next-Studio 缺陷修复报告（S-01 … S-22）
+# MaxTiC-Next-Studio 缺陷修复报告（S-01 … S-22 + 核心契约核对）
 
 - 仓库：`MaxTiC-Next-Studio`（工作区 `/workspace/MaxTiC-Next-Studio-gi979gvf`）
-- 分支：`trae/agent-646bdfc82769a314`（基于 `91aff0a`，**未提交、未推送、未改版本号**）
+- 分支：`trae/agent-646bdfc82769a314`；补丁基准 `91aff0a`（**未执行 git commit / push，未改版本号**）
+  - 说明：会话过程中环境自动产生了一个工作区快照提交 `33ab888 "feat: update workspace"`
+    （不是本次改动主动提交的）。本补丁仍以 `91aff0a` 为基准生成，可直接应用到原始 HEAD。
 - 核心仓：`MaxTiC-Next`（`/workspace/MaxTiC-Next-9avmrg5d`，以 editable 方式安装，版本 0.3.0）
 - 边界遵守：算法与数据格式未改动；Studio 仍只经 `maxtic_next.api.rank` 调用核心；
   `packaging/`、`.github/workflows`（含 `CORE_REF: v0.2.0`）零改动。
 - 交付物：
   - 补丁：`maxtic-studio-defects-fix.patch`
-    （9 个文件：8 个源码修改 518 增 / 86 删 + 新增测试文件 661 行，合计 1179 增 / 86 删）
+    （10 个文件：8 个源码修改 + 2 个新增测试文件，合计 1637 增 / 87 删）
   - 本报告：`DEFECTS_FIX_REPORT.md`
+  - 两轮内容：§3 为 22 条缺陷修复；§8 为核心仓 14 条修复带来的接口行为变化核对。
 
 ---
 
@@ -406,40 +409,42 @@ adapter_min_endpoint_hit_rate / adapter_quiet / ale_parallel` 共 6 个键
 
 ## 6. 测试与验证结果
 
-新增回归用例：`tests/test_confirmed_defects.py`（28 个函数 / 37 个用例，S-01…S-22 全覆盖；
-未修改也未放松任何既有断言）。
+新增回归用例（未修改也未放松任何既有断言）：
+
+- `tests/test_confirmed_defects.py`（28 个函数 / 37 个用例，S-01…S-22 全覆盖）；
+- `tests/test_core_contract_sync.py`（20 个用例，核心契约核对，见 §8）。
 
 ```bash
 cd /workspace/MaxTiC-Next-Studio-gi979gvf
 QT_QPA_PLATFORM=offscreen /tmp/mtv/bin/python -m pytest -q
-# => 145 passed, 2 skipped, 1 warning in 115.86s
-#    （修复前基线：108 passed, 2 skipped；新增 37 例全部通过）
+# => 165 passed, 2 skipped, 1 warning in 141.66s
+#    （修复前基线：108 passed, 2 skipped；新增 57 例全部通过）
 ```
 
-新用例的"防回退"能力（把补丁 **去掉**、只在原始 HEAD 上跑新文件）：
+新用例的"防回退"能力（把补丁 **去掉**、只在原始 HEAD 上跑第一轮新文件）：
 
 ```bash
-git archive HEAD | tar -x -C /tmp/studio-orig
+git archive 91aff0a | tar -x -C /tmp/studio-orig
 cp tests/test_confirmed_defects.py /tmp/studio-orig/tests/
 cd /tmp/studio-orig && QT_QPA_PLATFORM=offscreen /tmp/mtv/bin/python -m pytest tests/test_confirmed_defects.py -q
 # => 33 failed, 3 passed  （3 个通过的是"合法配置仍可加载/状态恢复/纯核心 force"这类守卫用例）
 ```
 
-补丁自洽性（在干净 HEAD 上应用后再跑全量测试）：
+补丁自洽性（在干净基准 `91aff0a` 上应用后再跑全量测试）：
 
 ```bash
-git archive HEAD | tar -x -C /tmp/studio-check && cd /tmp/studio-check && git init -q && git add -A
+git archive 91aff0a | tar -x -C /tmp/studio-base && cd /tmp/studio-base && git init -q && git add -A
 git -c user.email=a@b -c user.name=c commit -qm base
 git apply --check /workspace/.../maxtic-studio-defects-fix.patch   # => 通过
 git apply /workspace/.../maxtic-studio-defects-fix.patch
-QT_QPA_PLATFORM=offscreen /tmp/mtv/bin/python -m pytest -q          # => 145 passed, 2 skipped
+QT_QPA_PLATFORM=offscreen /tmp/mtv/bin/python -m pytest -q          # => 165 passed, 2 skipped
 ```
 
 静态检查：
 
 ```bash
 /tmp/mtv/bin/ruff check src tests        # => All checks passed!
-/tmp/mtv/bin/ruff format --check src/maxtic_studio tests/test_confirmed_defects.py  # => 已格式化
+/tmp/mtv/bin/ruff format --check src/maxtic_studio tests  # => 29 files already formatted
 /tmp/mtv/bin/mypy                        # => Success: no issues found in 18 source files
 ```
 
@@ -449,14 +454,109 @@ QT_QPA_PLATFORM=offscreen /tmp/mtv/bin/python -m pytest -q          # => 145 pas
 
 | 文件 | 涉及缺陷 |
 |---|---|
-| `src/maxtic_studio/params.py` | S-01、S-06、S-08、S-15、S-16、S-19、S-21（新增 `validate_config_params`、`existing_output_files`、`force` 贯通） |
-| `src/maxtic_studio/main_window.py` | S-01、S-02、S-03、S-07、S-08、S-10、S-17、S-19、S-21、S-22 |
+| `src/maxtic_studio/params.py` | S-01、S-06、S-08、S-15、S-16、S-19、S-21；契约核对（`existing_output_files` 纳入 `constraints_out`、`target_clade_issue`、`ancestor_map` 配对校验、`from_ale` 归一） |
+| `src/maxtic_studio/main_window.py` | S-01、S-02、S-03、S-07、S-08、S-10、S-17、S-19、S-21、S-22；契约核对（dry-run 仍确认 `constraints_out`） |
 | `src/maxtic_studio/widgets/advanced_panel.py` | S-01（force 控件）、S-05 |
 | `src/maxtic_studio/widgets/result_panel.py` | S-04、S-11、S-13 |
-| `src/maxtic_studio/widgets/input_panel.py` | S-15、S-18 |
+| `src/maxtic_studio/widgets/input_panel.py` | S-15、S-18；契约核对（最小转移距离字段提示） |
 | `src/maxtic_studio/widgets/log_panel.py` | S-12 |
-| `src/maxtic_studio/i18n.py` | S-09、S-14、S-22 + 新增文案（force / 错误提示 / 覆盖确认） |
+| `src/maxtic_studio/i18n.py` | S-09、S-14、S-22 + 新增文案（force / 覆盖确认 / 目标类群 / 距离提示） |
 | `src/maxtic_studio/theme.py` | S-20（QSS `selection-color` + QPalette `HighlightedText`） |
 | `tests/test_confirmed_defects.py`（新增） | S-01…S-22 全部回归用例 |
+| `tests/test_core_contract_sync.py`（新增） | 核心 14 条修复的接口行为核对用例（§8） |
 
 未改动：`packaging/`、`.github/workflows/`、`pyproject.toml`（版本号）、核心仓全部文件、示例数据。
+
+---
+
+## 8. 核心仓 14 条修复的接口行为变化核对（Studio 侧）
+
+> 核对方式：**按调用点静态核对**（本沙箱的核心检出仍停在 `8867606`，尚未包含这 14 条修复，
+> 因此不依赖"新核心可跑"，只按你给出的契约逐条核对调用面）。
+> 新增用例：`tests/test_core_contract_sync.py`（20 例）——它们断言的是**Studio 侧契约**
+> （参数组合、覆盖确认范围、CLI 预览一致性、无实现细节依赖），对核心新旧版本都成立。
+
+### 8.1 `-o/--constraints-out` 覆盖需 `--force`；三件套覆盖检查统一到运行前
+
+| 项 | 结论 |
+|---|---|
+| Studio 是否传 `force` | 是。S-01 已把 `force` 贯通 `collect_params → api.rank`，并由「运行模式」页复选框控制 |
+| 三件套检查 | **一致**。`existing_output_files()` 按 `OUTPUT_SUFFIXES[output_style][:3]` 逐个检查，与"运行前统一检查"同口径 |
+| `constraints_out` | **发现缺口 → 已修**。旧实现只确认三件套，`-o` 目标已存在时不会被问，用户仍会吃到核心的 exit 3 |
+
+**最小适配**：`params.existing_output_files(params, include_products=True)` 现在把
+`constraints_out`（存在时）并入同一个列表，`_on_run` 一次确认即把 `force` 同时作用于三件套与 `-o`。
+注意 dry-run：它不写三件套、**但会写 `-o`**，所以 `_on_run` 用
+`existing_output_files(params, include_products=not dry_run)` —— dry-run 下只确认 `constraints_out`
+（新增用例 `test_dry_run_still_confirms_constraints_out_overwrite` 与
+`test_dry_run_without_constraints_out_does_not_prompt` 双向守住）。
+
+### 8.2 `--min-transfer-distance` 在不适场景报错（exit 4）
+
+**核对结论：Studio 不会"无条件传一个非默认的 -d"，但也不应一刀切拦截。**
+
+- 调用点：`input_panel.dist_spin`（默认 0）→ `collect_params(min_transfer_distance=…)` → `api.rank`。
+  Studio 始终显式传值；**API 层无法区分"未传"与"传 0"**，因此只有 `> 0` 才可能触发新错误，
+  0 等价于核心默认值，安全。
+- 关键事实（推翻了最初的想当然）：**适配器输出可以带距离**。ALE / RANGER-DTLx / ecceTERA /
+  ARTra / AleRax 的约束 `metadata` 都写 `distance`（如 `adapters/ale.py:702`、
+  `ranger_dtl.py:213`、`eccetera.py:547`、`artra.py:233`、`alerax.py:279`），
+  `None` 表示未知。所以"启用适配器 ⇒ `-d` 不适用"是错的，按模式一并拦截会误伤
+  合法用法（例如 RANGER 输出 + `-d 5`）。
+- 真正的判定依据是"本次约束里有没有距离值"，属**数据相关**、只有核心知道。
+
+**最小适配**：不做错误拦截；改为（a）字段 tooltip 说明生效条件
+（`min_transfer_distance_hint`，切语言同步刷新）；（b）如实转发用户填的值；
+（c）核心报错经既有 `_on_finished_err` 原样进日志 + 弹窗 + 错误卡（新增用例
+`test_core_error_about_min_transfer_distance_is_surfaced` 验证不再只剩「出错」两个字）。
+CLI 预览仍按"0 不输出、非 0 输出 `--d N`"，与实际调用一致。
+
+### 8.3 目标类群与适配器旗标的三个新报错
+
+| 新行为 | Studio 原状态 | 处理 |
+|---|---|---|
+| `--target-clade` 传叶子 | 无校验，直接下发 | **新增前置拦截**（见下） |
+| `--target-clade-ancestor-map` 单独使用 | 允许勾选，直接下发 | **新增前置拦截** `err_ancestor_map_needs_target_clade` |
+| `--from-ale` 与 `--from` 同时给出 | GUI 恒不发两个（见下），但 `collect_params` 归一前会同时留在字典里 | **归一**：选了工具就把 `from_ale` 置 False |
+
+- **叶子标签**：新增 `params.target_clade_issue(tree_path, label)`，复用核心
+  `io.parsing.read_newick_file` + `Tree.label_to_node_id` / `Tree.is_leaf` 判定
+  （**只调用核心，不复刻剪裁规则**），在 `collect_params` 里提前抛
+  `err_target_clade_is_leaf:<label>`；顺带覆盖 `err_target_clade_not_in_tree:<label>`
+  （核心原本抛 `KeyError`）。树不可读/API 不可用时返回 `None` → **不拦截**，交核心报错。
+  用例：`test_target_clade_leaf_is_rejected_before_running`（minitree 叶子 `CYAP8`）、
+  `test_target_clade_unknown_label_is_rejected`、`test_target_clade_internal_label_is_accepted`（bootstrap `42`）、
+  `test_gui_leaf_target_clade_is_reported_before_running`（GUI 路径不启动引擎、弹窗含标签）。
+- **ancestor-map 单独使用**：`validate_params` 新增规则，点「运行」即弹一条可读说明；
+  用例 `test_ancestor_map_requires_target_clade`、`test_gui_run_shows_a_dialog_instead_of_starting_engine`。
+  与 `target_clade` 同时给出时照常通过（`test_target_clade_internal_label_is_accepted`）。
+- **`--from-ale` 与 `--from`**：`AdvancedPanel.from_ale` 恒返回 `False`（单一工具选择器已覆盖其语义），
+  因此 GUI 不可能同时给出；但 `collect_params(from_ale=True, from_tool="ale")` 过去会把两者
+  都放进字典（`api.rank(**params)` 会原样展开）。现按既有"`--from` 优先"口径归一：
+  `params["from_ale"] = bool(from_ale) and from_tool is None`，从而**永远只发一个旗标**，
+  且既有断言 `test_adapter_tab.py::test_from_and_from_ale_never_both_appear` 原样通过。
+  用例：`test_from_ale_and_from_tool_are_normalized_to_a_single_flag`、
+  `test_gui_never_sends_from_ale_together_with_from_tool`、`test_legacy_from_ale_config_converges_to_the_selector`。
+
+### 8.4 ALE 缓存后缀 `.pkl → .json`
+
+**结论：无影响，无需改动。** Studio 只把「缓存目录」原样传给 `ale_cache_dir`
+（`params.collect_params` → `api.rank(ale_cache_dir=…)`），既不创建、也不命名缓存文件，
+源码中不存在 `.pkl` / `pickle` 任何假设。新增静态守卫用例
+`test_studio_does_not_depend_on_adapter_cache_suffix`（扫描 `src/maxtic_studio/**/*.py`）
+与 `test_ale_cache_dir_is_not_checked_for_suffixes`，防止将来误加后缀逻辑。
+
+### 8.5 本轮核对汇总
+
+| 变更 | 是否有不兼容 | 适配类型 |
+|---|---|---|
+| 1. `constraints_out` 需 force / 三件套运行前检查 | 有（`-o` 未纳入覆盖确认） | 补齐检查范围（含 dry-run 分支） |
+| 2. `min_transfer_distance` 不适场景报错 | 无（0 不触发；>0 由核心按数据判定） | 仅加字段提示 + 保证错误可读，不误拦 |
+| 3a. 目标类群叶子 | 有（原无校验） | 前置拦截（复用核心树读取器） |
+| 3b. ancestor-map 单独使用 | 有（原无校验） | 前置拦截 |
+| 3c. `from-ale` + `from` | 有（字典里会同时出现） | 归一为单旗标（保留既有预览语义） |
+| 4. ALE 缓存后缀 | 无 | 无需改动（加静态守卫） |
+
+全量回归：`QT_QPA_PLATFORM=offscreen pytest -q` → **165 passed, 2 skipped**（新增 20 例）；
+`ruff check` / `ruff format --check` / `mypy` 全部通过；补丁在 `91aff0a` 干净树上应用后同样
+**165 passed, 2 skipped**。

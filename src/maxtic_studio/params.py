@@ -95,6 +95,10 @@ def validate_params(params: Dict[str, Any]) -> None:
     # 抛 ValueError，GUI 必须提前拦住，而不是让用户点「运行」后才看到核心报错。
     if params.get("constraints_out") and not adapter_tool_of(params):
         raise ValidationError("err_constraints_out_needs_adapter")
+    # ：核心侧已把下列组合从"静默忽略/自行取舍"改为硬报错，GUI 前置拦截，
+    # 免得用户点「运行」后只看到一条核心异常。
+    if params.get("ancestor_map") and not params.get("target_clade"):
+        raise ValidationError("err_ancestor_map_needs_target_clade")
 
 
 def collect_params(
@@ -193,7 +197,6 @@ def collect_params(
     params["output_prefix"] = output_prefix.strip() if output_prefix.strip() else None
 
     # ALE
-    params["from_ale"] = from_ale
     params["ale_min_support"] = ale_min_support
     params["ale_min_family_size"] = ale_min_family_size
     params["ale_cache_dir"] = ale_cache_dir.strip() if ale_cache_dir.strip() else None
@@ -209,12 +212,25 @@ def collect_params(
         params["from_tool"] = effective_tool
     else:
         params["from_tool"] = None
+    # ：核心现在把"``--from-ale`` 与 ``--from`` 同时给出"当错误处理，
+    # 而 ``api.rank(**params)`` 会原样展开这个字典。这里沿用 CLI 预览既有的
+    # "``--from`` 优先"口径做归一：选了工具就不再把 from_ale 置真，
+    # 保证 Studio 永远不会同时发出两个旗标。
+    params["from_ale"] = bool(from_ale) and params["from_tool"] is None
 
     params["artra_transfer_kind"] = artra_transfer_kind
 
     # 剪裁
     params["target_clade"] = target_clade.strip() if target_clade.strip() else None
     params["ancestor_map"] = target_clade_ancestor_map
+    # ：目标类群指向叶子 / 标签不在树中，核心现在会直接报错；GUI 先行判定，
+    # 把"点运行后失败"提前成"点运行前的一条说明"。
+    if params["target_clade"]:
+        issue = target_clade_issue(species_tree, params["target_clade"])
+        if issue == "leaf":
+            raise ValidationError(f"err_target_clade_is_leaf:{params['target_clade']}")
+        if issue == "missing":
+            raise ValidationError(f"err_target_clade_not_in_tree:{params['target_clade']}")
 
     # 运行模式
     params["dry_run"] = dry_run
@@ -296,6 +312,36 @@ def consumed_adapter_param_keys(tool: Optional[str]) -> set:
     return {_ADAPTER_PARAM_KEYS[f] for f in adapter_fields_for(tool) if f in _ADAPTER_PARAM_KEYS}
 
 
+def target_clade_issue(species_tree: str, label: str) -> Optional[str]:
+    """用**核心的**树读取器判断「目标类群根节点」标签的问题。
+
+    ：核心侧已把"目标类群指向叶子"从静默接受改为硬报错。这里复用
+    ``maxtic_next.io.parsing.read_newick_file`` + ``Tree.is_leaf`` / ``label_to_node_id``
+    做前置判定（不在此复刻任何剪裁规则），解析失败或 API 不可用时返回 ``None``，
+    由核心在运行期给出结论（GUI 不做猜测）。
+
+    Returns:
+        ``"leaf"``（叶子不能当类群根）、``"missing"``（标签不在树中）、
+        ``None``（合法或无法判定）。
+    """
+    try:
+        from maxtic_next.io.parsing import read_newick_file
+
+        tree = read_newick_file(species_tree)
+    except Exception:
+        return None
+    try:
+        node_id = tree.label_to_node_id(label)
+    except KeyError:
+        return "missing"
+    except Exception:
+        return None
+    try:
+        return "leaf" if tree.is_leaf(node_id) else None
+    except Exception:
+        return None
+
+
 def resolved_output_prefix(params: Dict[str, Any]) -> str:
     """复现核心的产物前缀口径：显式前缀优先，否则取**第一个**约束文件路径。"""
     prefix = params.get("output_prefix")
@@ -307,19 +353,32 @@ def resolved_output_prefix(params: Dict[str, Any]) -> str:
     return str(cons or "")
 
 
-def existing_output_files(params: Dict[str, Any]) -> List[str]:
-    """已存在的三件套产物路径（用于运行前的覆盖确认）。
+def existing_output_files(params: Dict[str, Any], include_products: bool = True) -> List[str]:
+    """已存在的覆盖敏感产物路径（用于运行前的覆盖确认）。
+
+    覆盖范围：
+    * 三件套（``<prefix>.mt.*.tsv`` 等，按 ``output_style``）；``include_products=False``
+      时不检查（dry-run 不写三件套）；
+    * ``-o/--constraints-out`` 指向的两阶段约束文件 —— 核心侧对它的覆盖
+      同样要求 ``--force``，而且 **dry-run 下也会写**，所以它不受
+      ``include_products`` 影响。
 
     核心的覆盖守卫是 ``--force`` 语义：目标文件已存在、且不是本进程本次逻辑
     运行写出的，就抛 ``FileExistsError``。GUI 必须能提前告知并让用户选择覆盖，
     否则「同一输入第二次运行」只能拿到一个错误对话框。
     """
-    prefix = resolved_output_prefix(params)
-    if not prefix:
-        return []
-    style = params.get("output_style", DEFAULT_OUTPUT_STYLE)
-    suffixes = OUTPUT_SUFFIXES.get(style, OUTPUT_SUFFIXES[DEFAULT_OUTPUT_STYLE])
-    return [prefix + suf for suf in suffixes[:3] if os.path.exists(prefix + suf)]
+    paths: List[str] = []
+    if include_products:
+        prefix = resolved_output_prefix(params)
+        if prefix:
+            style = params.get("output_style", DEFAULT_OUTPUT_STYLE)
+            suffixes = OUTPUT_SUFFIXES.get(style, OUTPUT_SUFFIXES[DEFAULT_OUTPUT_STYLE])
+            paths = [prefix + suf for suf in suffixes[:3] if os.path.exists(prefix + suf)]
+    constraints_out = params.get("constraints_out")
+    if constraints_out and os.path.exists(str(constraints_out)):
+        paths.append(str(constraints_out))
+    # 显式前缀恰好落在产物路径上时去重
+    return list(dict.fromkeys(paths))
 
 
 def params_to_json(params: Dict[str, Any]) -> Dict[str, Any]:

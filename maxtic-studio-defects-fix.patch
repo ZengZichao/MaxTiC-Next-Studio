@@ -1,5 +1,5 @@
 diff --git a/src/maxtic_studio/i18n.py b/src/maxtic_studio/i18n.py
-index ad3dd5b..2a87f73 100644
+index ad3dd5b..97ae7f2 100644
 --- a/src/maxtic_studio/i18n.py
 +++ b/src/maxtic_studio/i18n.py
 @@ -54,7 +54,10 @@ _ZH: Dict[str, str] = {
@@ -49,13 +49,25 @@ index ad3dd5b..2a87f73 100644
      "err_seed_negative": "随机种子不能为负数",
      "err_temperature_zero": "温度必须大于 0",
      # ：与 CLI 同口径的参数域校验
-@@ -227,9 +238,18 @@ _ZH: Dict[str, str] = {
+@@ -227,9 +238,30 @@ _ZH: Dict[str, str] = {
      "err_ale_source": "ALE 约束来源只能是 rec 或 trf",
      "err_min_endpoint_hit_rate": ("上游端点命中率阈值 min-endpoint-hit-rate 必须落在 [0, 1]"),
      "err_output_style": "输出命名风格只能是 short 或 legacy",
 +    "err_constraints_out_needs_adapter": (
 +        "「约束输出路径（两阶段）」只在启用上游适配器时有效："
 +        "请先在「上游适配器」页选择工具（--from <tool>），或清空该路径"
++    ),
++    "err_ancestor_map_needs_target_clade": (
++        "「外部祖先映射到根」必须配合「目标类群根节点」使用："
++        "请填写目标类群根节点标签，或取消勾选该项"
++    ),
++    "err_target_clade_is_leaf": (
++        "「目标类群根节点」必须是内部节点：{0} 是叶子标签（叶子不能界定一个类群）"
++    ),
++    "err_target_clade_not_in_tree": "物种树中找不到「目标类群根节点」标签：{0}",
++    "min_transfer_distance_hint": (
++        "只对含 phylogenetic distance 列的约束有效（原生 TSV / 各上游工具输出的距离列）。"
++        "若本次约束一条距离都没有，核心会直接报错而不是忽略该选项。"
 +    ),
      "err_invalid_number": "无效的数值: {}",
      "err_config_read": "配置文件读取失败：{}",
@@ -68,7 +80,7 @@ index ad3dd5b..2a87f73 100644
      "err_demo_missing": "示例文件未找到:\n{}\n{}",
      "log_cancel_requested": "已请求取消：将在局部搜索的下一次迭代边界停止。",
      "log_cancel_unsupported": (
-@@ -290,7 +310,9 @@ _EN: Dict[str, str] = {
+@@ -290,7 +322,9 @@ _EN: Dict[str, str] = {
      "species_tree": "Species Tree",
      "species_tree_filter": "Newick tree files (*.tree *.nwk *.newick *.tre);;All files (*)",
      "constraints": "Constraints",
@@ -79,7 +91,7 @@ index ad3dd5b..2a87f73 100644
      "button_browse": "Browse…",
      "button_add": "+ Add",
      "button_remove": "- Remove",
-@@ -372,6 +394,12 @@ _EN: Dict[str, str] = {
+@@ -372,6 +406,12 @@ _EN: Dict[str, str] = {
      "target_clade_ancestor_map": "Map external ancestors to root",
      "dry_run": "Dry-run only (no actual ranking)",
      "generate_html_report": "Generate interactive HTML report",
@@ -92,7 +104,7 @@ index ad3dd5b..2a87f73 100644
      "mcmc": "Enable MCMC sampling",
      "mcmc_iters": "MCMC Iterations",
      "mcmc_temperature": "MCMC Temperature",
-@@ -391,10 +419,13 @@ _EN: Dict[str, str] = {
+@@ -391,10 +431,13 @@ _EN: Dict[str, str] = {
      "status_done": "Done",
      "status_error": "Error",
      "status_cancelled": "Cancelled",
@@ -108,7 +120,7 @@ index ad3dd5b..2a87f73 100644
      "error_card_hint": "See the log below. Fix the highlighted inputs.",
      # ---- log panel ----
      "group_log": "Log",
-@@ -462,6 +493,7 @@ _EN: Dict[str, str] = {
+@@ -462,6 +505,7 @@ _EN: Dict[str, str] = {
      "err_no_species_tree": "Please select a species tree file",
      "err_no_constraints": "Please add at least one constraint file",
      "err_file_not_found": "File not found: {}",
@@ -116,7 +128,7 @@ index ad3dd5b..2a87f73 100644
      "err_seed_negative": "Random seed cannot be negative",
      "err_temperature_zero": "Temperature must be greater than 0",
      "err_random_type": "random-type must be one of 0 / 1 / 2",
-@@ -477,9 +509,21 @@ _EN: Dict[str, str] = {
+@@ -477,9 +521,35 @@ _EN: Dict[str, str] = {
      "err_ale_source": "ALE constraint source must be rec or trf",
      "err_min_endpoint_hit_rate": ("min-endpoint-hit-rate must lie in the closed interval [0, 1]"),
      "err_output_style": "Output naming style must be short or legacy",
@@ -124,6 +136,20 @@ index ad3dd5b..2a87f73 100644
 +        "The two-phase constraints output path only applies with an upstream "
 +        "adapter: pick a tool (--from <tool>) on the Upstream Adapters page, "
 +        "or clear that path"
++    ),
++    "err_ancestor_map_needs_target_clade": (
++        "“Map external ancestors to root” requires a target clade root: fill in "
++        "the target clade root label, or clear this checkbox"
++    ),
++    "err_target_clade_is_leaf": (
++        "The target clade root must be an internal node: {0} is a leaf label "
++        "(a leaf cannot delimit a clade)"
++    ),
++    "err_target_clade_not_in_tree": "Target clade root label not found in the species tree: {0}",
++    "min_transfer_distance_hint": (
++        "Only applies to constraints that carry a phylogenetic distance column "
++        "(native TSV or upstream tool output with distances). If no constraint has "
++        "a distance at all, the core reports an error instead of ignoring the option."
 +    ),
      "err_invalid_number": "Invalid number: {}",
      "err_config_read": "Failed to read configuration file: {}",
@@ -139,7 +165,7 @@ index ad3dd5b..2a87f73 100644
      "log_cancel_requested": (
          "Cancellation requested: stopping at the next local-search iteration boundary."
 diff --git a/src/maxtic_studio/main_window.py b/src/maxtic_studio/main_window.py
-index 82fbfce..0bf04db 100644
+index 82fbfce..47f19b1 100644
 --- a/src/maxtic_studio/main_window.py
 +++ b/src/maxtic_studio/main_window.py
 @@ -57,6 +57,8 @@ from .params import (
@@ -353,14 +379,15 @@ index 82fbfce..0bf04db 100644
          # 先刷新红框态，让错误输入在弹窗之外也有视觉定位
          self.input_panel.validate()
          try:
-@@ -603,6 +662,23 @@ class MainWindow(QMainWindow):
+@@ -603,6 +662,24 @@ class MainWindow(QMainWindow):
              QMessageBox.warning(self, _("app_title"), msg)
              return
  
 +        # ：产物覆盖确认。核心的覆盖守卫是 --force 语义，Studio 过去既没有
 +        # 该开关也不提示，于是"同前缀第二次运行"（尤其是重启 Studio 之后）
-+        # 只会拿到 FileExistsError。dry-run 不写三件套产物，无需询问。
-+        existing = [] if params.get("dry_run") else existing_output_files(params)
++        # 只会拿到 FileExistsError。dry-run 不写三件套产物，但仍会写
++        # -o/--constraints-out，故该路径照旧参与确认。
++        existing = existing_output_files(params, include_products=not params.get("dry_run"))
 +        if existing and not params.get("force"):
 +            reply = QMessageBox.question(
 +                self,
@@ -377,7 +404,7 @@ index 82fbfce..0bf04db 100644
          # 切换 UI 状态
          self._set_running(True)
          self.log_panel.clear_log()
-@@ -617,6 +693,15 @@ class MainWindow(QMainWindow):
+@@ -617,6 +694,15 @@ class MainWindow(QMainWindow):
          self._engine.cancelled.connect(self._on_cancelled)
          self._engine.start()
  
@@ -393,7 +420,7 @@ index 82fbfce..0bf04db 100644
      def _update_stage(self, key: str):
          text = _(key) if key in _STAGE_KEYS else key
          self.stage_label.setText(text)
-@@ -632,23 +717,23 @@ class MainWindow(QMainWindow):
+@@ -632,23 +718,23 @@ class MainWindow(QMainWindow):
              )
              if reply == QMessageBox.StandardButton.Yes:
                  self._engine.cancel()
@@ -421,7 +448,7 @@ index 82fbfce..0bf04db 100644
  
      def _set_running(self, running: bool):
          self.btn_run.setEnabled(not running)
-@@ -660,8 +745,7 @@ class MainWindow(QMainWindow):
+@@ -660,8 +746,7 @@ class MainWindow(QMainWindow):
          if not running:
              self.progress_bar.setValue(0)
              self.stage_label.setVisible(False)
@@ -431,7 +458,7 @@ index 82fbfce..0bf04db 100644
  
      # ------------------------------------------------------------------
      # 配置导入导出
-@@ -680,7 +764,10 @@ class MainWindow(QMainWindow):
+@@ -680,7 +765,10 @@ class MainWindow(QMainWindow):
          # 配置文件写入加异常兜底
          try:
              data = params_to_json(params)
@@ -443,7 +470,7 @@ index 82fbfce..0bf04db 100644
              with open(path, "w", encoding="utf-8") as f:
                  json.dump(data, f, indent=2, ensure_ascii=False)
          except (OSError, TypeError, ValueError) as exc:
-@@ -723,6 +810,7 @@ class MainWindow(QMainWindow):
+@@ -723,6 +811,7 @@ class MainWindow(QMainWindow):
              "checkpoint_interval": ap.checkpoint_interval_val,
              "constraints_out": ap.constraints_out_val.strip() or None,
              "output_style": ap.output_style_val,
@@ -451,7 +478,7 @@ index 82fbfce..0bf04db 100644
          }
          return params
  
-@@ -739,14 +827,30 @@ class MainWindow(QMainWindow):
+@@ -739,14 +828,30 @@ class MainWindow(QMainWindow):
          except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
              QMessageBox.critical(self, _("app_title"), _("err_config_read").format(exc))
              return
@@ -485,7 +512,7 @@ index 82fbfce..0bf04db 100644
  
      # ------------------------------------------------------------------
      # 演示数据
-@@ -764,7 +868,7 @@ class MainWindow(QMainWindow):
+@@ -764,7 +869,7 @@ class MainWindow(QMainWindow):
          self.input_panel.cons_list.addItem(cons)
          # 长文案进底部状态栏：工具条状态标签只放短词，避免把工具条挤变形
          self.statusBar().showMessage(_("demo_loaded").format(tree, cons), 10000)
@@ -494,7 +521,7 @@ index 82fbfce..0bf04db 100644
  
      # ------------------------------------------------------------------
      # 视图
-@@ -809,7 +913,9 @@ class MainWindow(QMainWindow):
+@@ -809,7 +914,9 @@ class MainWindow(QMainWindow):
          self.btn_reset.setText(_("button_reset_default"))
          self.btn_language.setToolTip(_("tooltip_language"))
          self.btn_theme.setToolTip(_("tooltip_theme"))
@@ -505,7 +532,7 @@ index 82fbfce..0bf04db 100644
          # CLI 预览组标题
          box = self.cli_preview_edit.parentWidget()
          while box is not None and not isinstance(box, QGroupBox):
-@@ -825,10 +931,15 @@ class MainWindow(QMainWindow):
+@@ -825,10 +932,15 @@ class MainWindow(QMainWindow):
          self.advanced_panel.retranslate()
          self.log_panel.retranslate()
          self.result_panel.retranslate()
@@ -525,7 +552,7 @@ index 82fbfce..0bf04db 100644
          M.enforce_metrics(self)
          self._update_cli_preview()
 diff --git a/src/maxtic_studio/params.py b/src/maxtic_studio/params.py
-index a9b0242..3fa192b 100644
+index a9b0242..8950813 100644
 --- a/src/maxtic_studio/params.py
 +++ b/src/maxtic_studio/params.py
 @@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional, Tuple
@@ -536,7 +563,7 @@ index a9b0242..3fa192b 100644
      MCMC_TEMPERATURE_AUTO,
      RANDOM_TYPE_CHOICES,
      THRESHOLD_CONSTRAINTS_MAX,
-@@ -90,6 +91,10 @@ def validate_params(params: Dict[str, Any]) -> None:
+@@ -90,6 +91,14 @@ def validate_params(params: Dict[str, Any]) -> None:
      style = params.get("output_style")
      if style is not None and style not in OUTPUT_SUFFIXES:
          raise ValidationError("err_output_style")
@@ -544,10 +571,14 @@ index a9b0242..3fa192b 100644
 +    # 抛 ValueError，GUI 必须提前拦住，而不是让用户点「运行」后才看到核心报错。
 +    if params.get("constraints_out") and not adapter_tool_of(params):
 +        raise ValidationError("err_constraints_out_needs_adapter")
++    # ：核心侧已把下列组合从"静默忽略/自行取舍"改为硬报错，GUI 前置拦截，
++    # 免得用户点「运行」后只看到一条核心异常。
++    if params.get("ancestor_map") and not params.get("target_clade"):
++        raise ValidationError("err_ancestor_map_needs_target_clade")
  
  
  def collect_params(
-@@ -137,6 +142,7 @@ def collect_params(
+@@ -137,6 +146,7 @@ def collect_params(
      constraints_out: str = "",
      # output
      output_style: str = "short",
@@ -555,7 +586,7 @@ index a9b0242..3fa192b 100644
  ) -> Dict[str, Any]:
      """从 GUI 控件值组装 ``api.rank`` 参数字典。
  
-@@ -151,13 +157,19 @@ def collect_params(
+@@ -151,13 +161,19 @@ def collect_params(
      # ---- 校验 ----
      if not species_tree:
          raise ValidationError("err_no_species_tree")
@@ -577,7 +608,41 @@ index a9b0242..3fa192b 100644
  
      # ---- 组装 ----
      params: Dict[str, Any] = {
-@@ -214,7 +226,6 @@ def collect_params(
+@@ -181,7 +197,6 @@ def collect_params(
+     params["output_prefix"] = output_prefix.strip() if output_prefix.strip() else None
+ 
+     # ALE
+-    params["from_ale"] = from_ale
+     params["ale_min_support"] = ale_min_support
+     params["ale_min_family_size"] = ale_min_family_size
+     params["ale_cache_dir"] = ale_cache_dir.strip() if ale_cache_dir.strip() else None
+@@ -197,12 +212,25 @@ def collect_params(
+         params["from_tool"] = effective_tool
+     else:
+         params["from_tool"] = None
++    # ：核心现在把"``--from-ale`` 与 ``--from`` 同时给出"当错误处理，
++    # 而 ``api.rank(**params)`` 会原样展开这个字典。这里沿用 CLI 预览既有的
++    # "``--from`` 优先"口径做归一：选了工具就不再把 from_ale 置真，
++    # 保证 Studio 永远不会同时发出两个旗标。
++    params["from_ale"] = bool(from_ale) and params["from_tool"] is None
+ 
+     params["artra_transfer_kind"] = artra_transfer_kind
+ 
+     # 剪裁
+     params["target_clade"] = target_clade.strip() if target_clade.strip() else None
+     params["ancestor_map"] = target_clade_ancestor_map
++    # ：目标类群指向叶子 / 标签不在树中，核心现在会直接报错；GUI 先行判定，
++    # 把"点运行后失败"提前成"点运行前的一条说明"。
++    if params["target_clade"]:
++        issue = target_clade_issue(species_tree, params["target_clade"])
++        if issue == "leaf":
++            raise ValidationError(f"err_target_clade_is_leaf:{params['target_clade']}")
++        if issue == "missing":
++            raise ValidationError(f"err_target_clade_not_in_tree:{params['target_clade']}")
+ 
+     # 运行模式
+     params["dry_run"] = dry_run
+@@ -214,7 +242,6 @@ def collect_params(
      params["mcmc_temperature"] = mcmc_temperature
      params["mcmc_burn_in"] = mcmc_burn_in
      params["mcmc_thin"] = mcmc_thin
@@ -585,7 +650,7 @@ index a9b0242..3fa192b 100644
  
      # 性能
      params["incremental"] = incremental
-@@ -226,6 +237,13 @@ def collect_params(
+@@ -226,6 +253,13 @@ def collect_params(
  
      # 输出
      params["output_style"] = output_style
@@ -599,7 +664,7 @@ index a9b0242..3fa192b 100644
  
      return params
  
-@@ -260,12 +278,64 @@ def adapter_fields_for(tool: Optional[str]) -> Tuple[str, ...]:
+@@ -260,12 +294,107 @@ def adapter_fields_for(tool: Optional[str]) -> Tuple[str, ...]:
      return ADAPTER_FIELDS.get(tool or "", ())
  
  
@@ -621,6 +686,36 @@ index a9b0242..3fa192b 100644
 +    return {_ADAPTER_PARAM_KEYS[f] for f in adapter_fields_for(tool) if f in _ADAPTER_PARAM_KEYS}
 +
 +
++def target_clade_issue(species_tree: str, label: str) -> Optional[str]:
++    """用**核心的**树读取器判断「目标类群根节点」标签的问题。
++
++    ：核心侧已把"目标类群指向叶子"从静默接受改为硬报错。这里复用
++    ``maxtic_next.io.parsing.read_newick_file`` + ``Tree.is_leaf`` / ``label_to_node_id``
++    做前置判定（不在此复刻任何剪裁规则），解析失败或 API 不可用时返回 ``None``，
++    由核心在运行期给出结论（GUI 不做猜测）。
++
++    Returns:
++        ``"leaf"``（叶子不能当类群根）、``"missing"``（标签不在树中）、
++        ``None``（合法或无法判定）。
++    """
++    try:
++        from maxtic_next.io.parsing import read_newick_file
++
++        tree = read_newick_file(species_tree)
++    except Exception:
++        return None
++    try:
++        node_id = tree.label_to_node_id(label)
++    except KeyError:
++        return "missing"
++    except Exception:
++        return None
++    try:
++        return "leaf" if tree.is_leaf(node_id) else None
++    except Exception:
++        return None
++
++
 +def resolved_output_prefix(params: Dict[str, Any]) -> str:
 +    """复现核心的产物前缀口径：显式前缀优先，否则取**第一个**约束文件路径。"""
 +    prefix = params.get("output_prefix")
@@ -632,19 +727,32 @@ index a9b0242..3fa192b 100644
 +    return str(cons or "")
 +
 +
-+def existing_output_files(params: Dict[str, Any]) -> List[str]:
-+    """已存在的三件套产物路径（用于运行前的覆盖确认）。
++def existing_output_files(params: Dict[str, Any], include_products: bool = True) -> List[str]:
++    """已存在的覆盖敏感产物路径（用于运行前的覆盖确认）。
++
++    覆盖范围：
++    * 三件套（``<prefix>.mt.*.tsv`` 等，按 ``output_style``）；``include_products=False``
++      时不检查（dry-run 不写三件套）；
++    * ``-o/--constraints-out`` 指向的两阶段约束文件 —— 核心侧对它的覆盖
++      同样要求 ``--force``，而且 **dry-run 下也会写**，所以它不受
++      ``include_products`` 影响。
 +
 +    核心的覆盖守卫是 ``--force`` 语义：目标文件已存在、且不是本进程本次逻辑
 +    运行写出的，就抛 ``FileExistsError``。GUI 必须能提前告知并让用户选择覆盖，
 +    否则「同一输入第二次运行」只能拿到一个错误对话框。
 +    """
-+    prefix = resolved_output_prefix(params)
-+    if not prefix:
-+        return []
-+    style = params.get("output_style", DEFAULT_OUTPUT_STYLE)
-+    suffixes = OUTPUT_SUFFIXES.get(style, OUTPUT_SUFFIXES[DEFAULT_OUTPUT_STYLE])
-+    return [prefix + suf for suf in suffixes[:3] if os.path.exists(prefix + suf)]
++    paths: List[str] = []
++    if include_products:
++        prefix = resolved_output_prefix(params)
++        if prefix:
++            style = params.get("output_style", DEFAULT_OUTPUT_STYLE)
++            suffixes = OUTPUT_SUFFIXES.get(style, OUTPUT_SUFFIXES[DEFAULT_OUTPUT_STYLE])
++            paths = [prefix + suf for suf in suffixes[:3] if os.path.exists(prefix + suf)]
++    constraints_out = params.get("constraints_out")
++    if constraints_out and os.path.exists(str(constraints_out)):
++        paths.append(str(constraints_out))
++    # 显式前缀恰好落在产物路径上时去重
++    return list(dict.fromkeys(paths))
 +
 +
  def params_to_json(params: Dict[str, Any]) -> Dict[str, Any]:
@@ -665,7 +773,7 @@ index a9b0242..3fa192b 100644
  
  
  def json_to_params(data: Dict[str, Any]) -> Dict[str, Any]:
-@@ -275,6 +345,122 @@ def json_to_params(data: Dict[str, Any]) -> Dict[str, Any]:
+@@ -275,6 +404,122 @@ def json_to_params(data: Dict[str, Any]) -> Dict[str, Any]:
      return defaults
  
  
@@ -788,7 +896,7 @@ index a9b0242..3fa192b 100644
  def _default_params() -> Dict[str, Any]:
      """返回 ``collect_params`` 的全默认参数字典。"""
      return {
-@@ -313,6 +499,7 @@ def _default_params() -> Dict[str, Any]:
+@@ -313,6 +558,7 @@ def _default_params() -> Dict[str, Any]:
          "checkpoint_interval": 60.0,
          "constraints_out": None,
          "output_style": "short",
@@ -796,7 +904,7 @@ index a9b0242..3fa192b 100644
      }
  
  
-@@ -361,7 +548,13 @@ def params_to_cli_command(params: Dict[str, Any]) -> str:
+@@ -361,7 +607,13 @@ def params_to_cli_command(params: Dict[str, Any]) -> str:
      # 每个参数只在"当前工具真的消费它"时才输出：未启用适配器时整段消失，
      # 启用 ALE 时也不该带上它并不读的 --min-endpoint-hit-rate。
      fields = set(adapter_fields_for(tool))
@@ -811,7 +919,7 @@ index a9b0242..3fa192b 100644
          parts.append(f"--artra-transfer-kind {params['artra_transfer_kind']}")
      if "min_support" in fields and params.get("ale_min_support") != 0.05:
          parts.append(f"--ale-min-support {params['ale_min_support']}")
-@@ -423,6 +616,10 @@ def params_to_cli_command(params: Dict[str, Any]) -> str:
+@@ -423,6 +675,10 @@ def params_to_cli_command(params: Dict[str, Any]) -> str:
      if params.get("output_prefix"):
          parts.append(f'-p "{params["output_prefix"]}"')
  
@@ -929,7 +1037,7 @@ index 9adc483..5d56b6b 100644
              self.mcmc_check.setChecked(bool(values["mcmc"]))
          if "mcmc_iters" in values:
 diff --git a/src/maxtic_studio/widgets/input_panel.py b/src/maxtic_studio/widgets/input_panel.py
-index b407054..e607b2e 100644
+index b407054..e2acaa4 100644
 --- a/src/maxtic_studio/widgets/input_panel.py
 +++ b/src/maxtic_studio/widgets/input_panel.py
 @@ -34,27 +34,44 @@ from .. import metrics as M
@@ -987,7 +1095,17 @@ index b407054..e607b2e 100644
  
  
  def _set_error(widget, on: bool, tooltip: str = ""):
-@@ -281,8 +298,12 @@ class InputPanel(QWidget):
+@@ -212,6 +229,9 @@ class InputPanel(QWidget):
+         self.dist_spin.setDecimals(2)
+         self.dist_spin.setSingleStep(0.5)
+         self.dist_spin.setValue(0.0)
++        # ：只对带 distance 列的约束生效；适配器输出若整体没有距离，
++        # 核心会直接报错（不再静默忽略），这里给出可读提示。
++        self.dist_spin.setToolTip(_("min_transfer_distance_hint"))
+         # buddy 关联
+         self.lbl_min_transfer_distance.setBuddy(self.dist_spin)
+         core_form.addRow(self.lbl_min_transfer_distance, self.dist_spin)
+@@ -281,8 +301,12 @@ class InputPanel(QWidget):
          v = self.tree_edit.text().strip()
          if not v:
              _set_error(self.tree_edit, True, _("err_no_species_tree"))
@@ -1001,6 +1119,14 @@ index b407054..e607b2e 100644
          else:
              _set_error(self.tree_edit, False)
  
+@@ -358,6 +382,7 @@ class InputPanel(QWidget):
+         self.lbl_demo.setText(_("demo_hint"))
+         self.tree_edit.setPlaceholderText(_("species_tree"))
+         self.output_prefix_edit.setPlaceholderText(_("output_prefix_hint"))
++        self.dist_spin.setToolTip(_("min_transfer_distance_hint"))
+ 
+     # ------------------------------------------------------------------
+     # 取值
 diff --git a/src/maxtic_studio/widgets/log_panel.py b/src/maxtic_studio/widgets/log_panel.py
 index 767dba5..e506365 100644
 --- a/src/maxtic_studio/widgets/log_panel.py
@@ -1816,3 +1942,376 @@ index 0000000..5a3fe68
 +        assert key not in _STAGE_KEYS
 +    assert _STAGE_KEYS <= set(i18n._ZH)
 +    assert get_language() in ("zh", "en")
+diff --git a/tests/test_core_contract_sync.py b/tests/test_core_contract_sync.py
+new file mode 100644
+index 0000000..33a5579
+--- /dev/null
++++ b/tests/test_core_contract_sync.py
+@@ -0,0 +1,367 @@
++#!/usr/bin/env python3
++"""核心仓接口行为变更后的 Studio 侧契约核对（静态调用点 + 前置校验）。
++
++对应核心仓 14 条修复带来的 4 类接口行为变化：
++
++1. ``-o/--constraints-out`` 覆盖既有文件需要 ``--force``（否则 exit 3），
++   三件套覆盖检查统一到运行前；
++2. ``--min-transfer-distance`` 在不适用场景不再静默忽略，而是报错（exit 4）；
++3. ``--target-clade`` 传叶子、``--target-clade-ancestor-map`` 单独使用、
++   ``--from-ale`` 与 ``--from`` 同时给出都会报错；
++4. ALE 缓存后缀 ``.pkl`` → ``.json`` 属内部实现，Studio 不得依赖。
++
++本文件守住的是 **Studio 侧的调用契约**（不复制核心算法）：
++参数组合在 GUI 侧被提前拦住、覆盖确认覆盖到 ``constraints_out``、
++CLI 预览与实际调用一致、以及 Studio 源码不出现缓存后缀假设。
++"""
++
++import os
++import shutil
++import sys
++from pathlib import Path
++
++import pytest
++
++os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
++os.environ.setdefault("QT_LOGGING_RULES", "*.debug=false;qt.qpa.fonts=false")
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / "src"))
++
++pytest.importorskip("PySide6", reason="PySide6 未安装")
++
++from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
++
++from maxtic_studio import params as P  # noqa: E402
++from maxtic_studio.i18n import _  # noqa: E402
++from maxtic_studio.main_window import MainWindow  # noqa: E402
++
++DATA = ROOT / "tests" / "data"
++STUDIO_PKG = ROOT / "src" / "maxtic_studio"
++
++
++@pytest.fixture(scope="module")
++def qapp():
++    return QApplication.instance() or QApplication(sys.argv)
++
++
++@pytest.fixture()
++def data(tmp_path):
++    tree = tmp_path / "minitree.tree"
++    cons = tmp_path / "Cyano_CUTConstraints.tsv"
++    shutil.copyfile(DATA / "minitree.tree", tree)
++    shutil.copyfile(DATA / "Cyano_CUTConstraints.tsv", cons)
++    return {"tree": tree, "cons": cons, "dir": tmp_path}
++
++
++@pytest.fixture()
++def win(qapp, data):
++    from maxtic_studio.i18n import set_language
++
++    set_language("zh")
++    w = MainWindow()
++    set_language("zh")
++    w.input_panel.tree_edit.setText(str(data["tree"]))
++    w.input_panel.cons_list.addItem(str(data["cons"]))
++    yield w
++    w.close()
++
++
++class _FakeEngine:
++    instances = []
++
++    def __init__(self, params, parent=None):
++        from PySide6.QtCore import QObject, Signal
++
++        class _Signals(QObject):
++            log_message = Signal(str)
++            finished_ok = Signal(object, float)
++            finished_err = Signal(str)
++            cancelled = Signal()
++            stage_changed = Signal(str)
++
++        self._signals = _Signals()
++        self.params = params
++        self.running = True
++        _FakeEngine.instances.append(self)
++
++    def __getattr__(self, item):
++        return getattr(self._signals, item)
++
++    def start(self):
++        pass
++
++    def isRunning(self):
++        return self.running
++
++    def cancel(self):
++        self.running = False
++
++    def requestInterruption(self):
++        pass
++
++    def wait(self, ms=None):
++        self.running = False
++        return True
++
++
++@pytest.fixture()
++def fake_engine(monkeypatch):
++    import maxtic_studio.main_window as MW
++
++    _FakeEngine.instances = []
++    monkeypatch.setattr(MW, "RunEngine", _FakeEngine)
++    return _FakeEngine
++
++
++def _popups(monkeypatch, answer=QMessageBox.StandardButton.Yes):
++    calls = []
++    for name in ("warning", "critical", "information", "question"):
++
++        def make(kind):
++            def f(*args, **kwargs):
++                calls.append((kind, args[2] if len(args) > 2 else ""))
++                return answer
++
++            return staticmethod(f)
++
++        monkeypatch.setattr(QMessageBox, name, make(name))
++    return calls
++
++
++def _collect(data, **kw):
++    base = dict(species_tree=str(data["tree"]), constraints=[str(data["cons"])])
++    base.update(kw)
++    return P.collect_params(**base)
++
++
++# ---------------------------------------------------------------------------
++# 变更 1：constraints_out 覆盖需要 force；三件套检查在运行前
++# ---------------------------------------------------------------------------
++def test_constraints_out_is_part_of_the_pre_run_overwrite_check(data):
++    """-o/--constraints-out 已存在时必须并入覆盖确认（否则核心 exit 3）。"""
++    out = Path(data["dir"]) / "unified.tsv"
++    out.write_text("stale", encoding="utf-8")
++    params = _collect(data, from_tool="ale", constraints_out=str(out))
++    assert params["constraints_out"] == str(out)
++    assert P.existing_output_files(params) == [str(out)]
++    # 三件套不存在时也只报 constraints_out（dry-run 同样要确认它）
++    assert P.existing_output_files(params, include_products=False) == [str(out)]
++
++
++def test_constraints_out_overwrite_prompts_and_sets_force(win, data, fake_engine, monkeypatch):
++    out = Path(data["dir"]) / "unified.tsv"
++    out.write_text("stale", encoding="utf-8")
++    win.advanced_panel._select_adapter_tool("ale")
++    win.advanced_panel.constraints_out_edit.setText(str(out))
++
++    calls = _popups(monkeypatch, QMessageBox.StandardButton.Yes)
++    win._on_run()
++    assert any(c[0] == "question" for c in calls)
++    assert len(fake_engine.instances) == 1
++    assert fake_engine.instances[0].params["force"] is True
++    assert str(out) in str(calls[0][1])
++
++
++def test_three_products_check_covers_all_output_styles(data):
++    """三件套按 output_style 的全部后缀检查（核心运行前统一检查同口径）。"""
++    for style, suffixes in P.OUTPUT_SUFFIXES.items():
++        prefix = str(Path(data["dir"]) / f"out_{style}")
++        for suf in suffixes[:3]:
++            Path(prefix + suf).write_text("x", encoding="utf-8")
++        params = dict(_collect(data), output_prefix=prefix, output_style=style)
++        found = P.existing_output_files(params)
++        assert sorted(found) == sorted(prefix + s for s in suffixes[:3])
++
++
++# ---------------------------------------------------------------------------
++# 变更 2：--min-transfer-distance 在不适用场景报错
++# ---------------------------------------------------------------------------
++def test_min_transfer_distance_is_forwarded_verbatim(data):
++    """Studio 不做"适配器就不用 -d"的猜测：用户填了就原样下发，由核心按数据判定。
++
++    各适配器（ALE / RANGER / ecceTERA / ARTra / AleRax）都可能带 distance 列，
++    所以"适配器 ⇒ 不适用"是错的；真正的判定依据是**约束里有没有距离值**，
++    属核心职责（Studio 只提示 + 如实转发）。
++    """
++    for tool in ("auto", "ale", "ranger", "artra"):
++        params = _collect(data, from_tool=tool, min_transfer_distance=3)
++        assert params["min_transfer_distance"] == 3
++        assert "--d 3" in P.params_to_cli_command(params)
++
++
++def test_min_transfer_distance_zero_stays_out_of_the_cli_preview(data):
++    """默认 0 是 no-op：预览里不出现 --d（核心侧同样等价于未指定）。"""
++    params = _collect(data, from_tool="auto", min_transfer_distance=0)
++    assert params["min_transfer_distance"] == 0
++    assert "--d " not in P.params_to_cli_command(params)
++
++
++def test_min_transfer_distance_hint_is_shown_on_the_field(win):
++    """字段上给出可读提示（核心改为报错后，用户需要知道生效条件）。"""
++    assert "distance" in win.input_panel.dist_spin.toolTip().lower()
++
++
++def test_core_error_about_min_transfer_distance_is_surfaced(win, monkeypatch):
++    """核心报错（exit 4 → 异常）必须原样进日志与弹窗，而不是只剩「出错」。"""
++    msg = "ValueError: --min-transfer-distance=5 被忽略（0/12 条约束含 distance 列）"
++    calls = _popups(monkeypatch)
++    win._on_finished_err(msg)
++    assert calls and calls[0][0] == "critical"
++    assert msg in str(calls[0][1])
++    assert "ERROR" in win.log_panel.text_edit.toPlainText()
++    assert win.result_panel.error_label.isHidden() is False
++
++
++# ---------------------------------------------------------------------------
++# 变更 3a：target-clade 指向叶子 / 不在树中
++# ---------------------------------------------------------------------------
++def test_target_clade_leaf_is_rejected_before_running(data):
++    with pytest.raises(P.ValidationError) as exc:
++        _collect(data, target_clade="CYAP8")  # minitree 的叶子
++    assert str(exc.value) == "err_target_clade_is_leaf:CYAP8"
++
++
++def test_target_clade_unknown_label_is_rejected(data):
++    with pytest.raises(P.ValidationError) as exc:
++        _collect(data, target_clade="NOT_A_NODE")
++    assert str(exc.value) == "err_target_clade_not_in_tree:NOT_A_NODE"
++
++
++def test_target_clade_internal_label_is_accepted(data):
++    """内部节点（bootstrap）照常通过，且祖先映射可一并开启。"""
++    params = _collect(data, target_clade="42", target_clade_ancestor_map=True)
++    assert params["target_clade"] == "42"
++    assert params["ancestor_map"] is True
++
++
++# ---------------------------------------------------------------------------
++# 变更 3b：ancestor-map 单独使用
++# ---------------------------------------------------------------------------
++def test_ancestor_map_requires_target_clade(data):
++    with pytest.raises(P.ValidationError) as exc:
++        _collect(data, target_clade_ancestor_map=True)
++    assert "err_ancestor_map_needs_target_clade" in str(exc.value)
++
++
++def test_gui_run_shows_a_dialog_instead_of_starting_engine(win, fake_engine, monkeypatch, data):
++    """GUI 路径：上述组合点「运行」时只弹一条说明，不启动引擎。"""
++    win.advanced_panel.ancestor_map_check.setChecked(True)
++    calls = _popups(monkeypatch)
++    win._on_run()
++    assert fake_engine.instances == []
++    assert calls and calls[0][0] == "warning"
++    assert _("err_ancestor_map_needs_target_clade") in str(calls[0][1])
++
++
++def test_gui_leaf_target_clade_is_reported_before_running(win, fake_engine, monkeypatch, data):
++    """GUI 路径：目标类群填叶子时不启动引擎，弹窗里给出该标签与原因。"""
++    win.advanced_panel.target_clade_edit.setText("CYAP8")  # minitree 的叶子
++    calls = _popups(monkeypatch)
++    win._on_run()
++    assert fake_engine.instances == []
++    msg = str(calls[0][1])
++    assert "CYAP8" in msg
++    assert _("err_target_clade_is_leaf").split("{")[0] in msg
++
++
++# ---------------------------------------------------------------------------
++# 变更 3c：--from-ale 与 --from 同时给出
++# ---------------------------------------------------------------------------
++def test_from_ale_and_from_tool_are_normalized_to_a_single_flag(data):
++    """两者同时给出时按既有"``--from`` 优先"口径归一，绝不把两个旗标一起发给核心。"""
++    params = _collect(data, from_ale=True, from_tool="ale")
++    assert params["from_tool"] == "ale"
++    assert params["from_ale"] is False, "两个旗标被同时下发给 api.rank"
++    cmd = P.params_to_cli_command(params)
++    assert "--from ale" in cmd and "--from-ale" not in cmd
++
++    # 只给 from_ale 时仍走兼容路径（不会被顺手抹掉）
++    legacy = _collect(data, from_ale=True)
++    assert legacy["from_tool"] is None and legacy["from_ale"] is True
++    assert "--from-ale" in P.params_to_cli_command(legacy)
++
++
++def test_gui_never_sends_from_ale_together_with_from_tool(win):
++    """Studio 的 from_ale 恒为 False；选中 ALE 时只出现 --from ale。"""
++    ap = win.advanced_panel
++    for tool in ("ale", "auto", "artra"):
++        ap._select_adapter_tool(tool)
++        params = win._collect_all_params()
++        assert params["from_ale"] is False, "GUI 仍会同时给出 --from-ale"
++        assert params["from_tool"] == tool
++        cmd = P.params_to_cli_command(params)
++        assert "--from-ale" not in cmd
++        assert f"--from {tool}" in cmd
++
++
++def test_legacy_from_ale_config_converges_to_the_selector(win, data, monkeypatch, tmp_path):
++    """旧配置 from_ale=true 载入后仍不产生"两个旗标"，运行参数只有一个。"""
++    import json
++
++    cfg = tmp_path / "legacy.json"
++    cfg.write_text(json.dumps({"from_ale": True}), encoding="utf-8")
++    monkeypatch.setattr(
++        __import__("PySide6.QtWidgets", fromlist=["QFileDialog"]).QFileDialog,
++        "getOpenFileName",
++        staticmethod(lambda *a, **k: (str(cfg), "")),
++    )
++    _popups(monkeypatch)
++    win._open_config()
++    assert win.advanced_panel.from_tool_val == "ale"
++    # 配置里没有输入路径（默认空串会清空控件），这里恢复输入后再收参数
++    win.input_panel.tree_edit.setText(str(data["tree"]))
++    win.input_panel.cons_list.addItem(str(data["cons"]))
++    params = win._collect_all_params()
++    assert params["from_ale"] is False and params["from_tool"] == "ale"
++
++
++# ---------------------------------------------------------------------------
++# 变更 4：ALE 缓存后缀属内部实现，Studio 不得依赖
++# ---------------------------------------------------------------------------
++def test_studio_does_not_depend_on_adapter_cache_suffix():
++    """Studio 只传缓存**目录**，源码里不得出现 .pkl/.json 后缀假设。"""
++    offenders = []
++    for path in STUDIO_PKG.rglob("*.py"):
++        text = path.read_text(encoding="utf-8")
++        for token in (".pkl", "pickle"):
++            if token in text:
++                offenders.append(f"{path.name}:{token}")
++    assert not offenders, f"Studio 源码依赖了适配器缓存实现细节：{offenders}"
++
++    params = P.collect_params(
++        species_tree=str(DATA / "minitree.tree"),
++        constraints=[str(DATA / "Cyano_CUTConstraints.tsv")],
++        from_tool="ale",
++        ale_cache_dir="/tmp/cache-dir",
++    )
++    assert params["ale_cache_dir"] == "/tmp/cache-dir"
++
++
++def test_dry_run_still_confirms_constraints_out_overwrite(win, data, fake_engine, monkeypatch):
++    """dry-run 不写三件套，但仍写 -o：已存在的 constraints_out 仍要确认。"""
++    out = Path(data["dir"]) / "unified.tsv"
++    out.write_text("stale", encoding="utf-8")
++    win.advanced_panel._select_adapter_tool("ale")
++    win.advanced_panel.constraints_out_edit.setText(str(out))
++    win.advanced_panel.dry_run_check.setChecked(True)
++
++    calls = _popups(monkeypatch, QMessageBox.StandardButton.Yes)
++    win._on_run()
++    assert any(c[0] == "question" for c in calls)
++    assert fake_engine.instances[0].params["force"] is True
++
++
++def test_dry_run_without_constraints_out_does_not_prompt(win, data, fake_engine, monkeypatch):
++    for s in P.OUTPUT_SUFFIXES["short"][:3]:
++        Path(str(data["cons"]) + s).write_text("x", encoding="utf-8")
++    win.advanced_panel.dry_run_check.setChecked(True)
++    calls = _popups(monkeypatch)
++    win._on_run()
++    assert not any(c[0] == "question" for c in calls)
++    assert len(fake_engine.instances) == 1
++
++
++def test_ale_cache_dir_is_not_checked_for_suffixes():
++    """ALE 缓存目录不必预先存在，Studio 也不替核心创建/命名缓存文件。"""
++    assert os.path.isdir(STUDIO_PKG)

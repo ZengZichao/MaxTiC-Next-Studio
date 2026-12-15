@@ -664,8 +664,9 @@ class MainWindow(QMainWindow):
 
         # ：产物覆盖确认。核心的覆盖守卫是 --force 语义，Studio 过去既没有
         # 该开关也不提示，于是"同前缀第二次运行"（尤其是重启 Studio 之后）
-        # 只会拿到 FileExistsError。dry-run 不写三件套产物，无需询问。
-        existing = [] if params.get("dry_run") else existing_output_files(params)
+        # 只会拿到 FileExistsError。dry-run 不写三件套产物，但仍会写
+        # -o/--constraints-out，故该路径照旧参与确认。
+        existing = existing_output_files(params, include_products=not params.get("dry_run"))
         if existing and not params.get("force"):
             reply = QMessageBox.question(
                 self,

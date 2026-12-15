@@ -242,6 +242,18 @@ _ZH: Dict[str, str] = {
         "「约束输出路径（两阶段）」只在启用上游适配器时有效："
         "请先在「上游适配器」页选择工具（--from <tool>），或清空该路径"
     ),
+    "err_ancestor_map_needs_target_clade": (
+        "「外部祖先映射到根」必须配合「目标类群根节点」使用："
+        "请填写目标类群根节点标签，或取消勾选该项"
+    ),
+    "err_target_clade_is_leaf": (
+        "「目标类群根节点」必须是内部节点：{0} 是叶子标签（叶子不能界定一个类群）"
+    ),
+    "err_target_clade_not_in_tree": "物种树中找不到「目标类群根节点」标签：{0}",
+    "min_transfer_distance_hint": (
+        "只对含 phylogenetic distance 列的约束有效（原生 TSV / 各上游工具输出的距离列）。"
+        "若本次约束一条距离都没有，核心会直接报错而不是忽略该选项。"
+    ),
     "err_invalid_number": "无效的数值: {}",
     "err_config_read": "配置文件读取失败：{}",
     "err_config_not_object": "配置文件格式错误：顶层必须是一个 JSON 对象（{…}）",
@@ -513,6 +525,20 @@ _EN: Dict[str, str] = {
         "The two-phase constraints output path only applies with an upstream "
         "adapter: pick a tool (--from <tool>) on the Upstream Adapters page, "
         "or clear that path"
+    ),
+    "err_ancestor_map_needs_target_clade": (
+        "“Map external ancestors to root” requires a target clade root: fill in "
+        "the target clade root label, or clear this checkbox"
+    ),
+    "err_target_clade_is_leaf": (
+        "The target clade root must be an internal node: {0} is a leaf label "
+        "(a leaf cannot delimit a clade)"
+    ),
+    "err_target_clade_not_in_tree": "Target clade root label not found in the species tree: {0}",
+    "min_transfer_distance_hint": (
+        "Only applies to constraints that carry a phylogenetic distance column "
+        "(native TSV or upstream tool output with distances). If no constraint has "
+        "a distance at all, the core reports an error instead of ignoring the option."
     ),
     "err_invalid_number": "Invalid number: {}",
     "err_config_read": "Failed to read configuration file: {}",
