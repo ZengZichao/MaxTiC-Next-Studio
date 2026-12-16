@@ -2,7 +2,7 @@
 
 默认所有参数与 CLI 完全一致。本面板作为主窗口「高级参数」页的内容直接展开，
 不再被外层 QTabWidget 二次包裹（消除"Tab 套 Tab"）。
-运行模式（dry-run / HTML 报告）与 MCMC 分成两个语义清晰的 tab。
+运行模式（dry-run / HTML 报告 / 覆盖既有产物）与 MCMC 分成两个语义清晰的 tab。
 """
 
 from __future__ import annotations
@@ -261,6 +261,12 @@ class AdvancedPanel(QWidget):
         self.html_report_check.setChecked(True)
         form.addRow(self.html_report_check)
 
+        # ：覆盖既有产物（核心 --force）。产物前缀默认取约束文件名，
+        # 没有这个开关时第二次运行只能拿到 FileExistsError。
+        self.force_check = self._checkbox("force")
+        self.force_check.setToolTip(_("force_hint"))
+        form.addRow(self.force_check)
+
         form.addRow(QLabel(""))  # 底部留白
 
         return w
@@ -297,6 +303,10 @@ class AdvancedPanel(QWidget):
         form = self._form(w)
 
         self.incremental_check = self._checkbox("incremental")
+        # ：与 CLI / api.rank / Ranker / _default_params() 同为**默认开启**。
+        # 旧版这里漏了 setChecked(True)，新窗口的预览因此带 --no-incremental，
+        # 而点一次「重置默认」又变回勾选 —— 同一份默认值出现两种表现。
+        self.incremental_check.setChecked(True)
         form.addRow(self.incremental_check)
 
         self.checkpoint_edit = QLineEdit()
@@ -417,6 +427,10 @@ class AdvancedPanel(QWidget):
         return self.html_report_check.isChecked()
 
     @property
+    def force_val(self) -> bool:
+        return self.force_check.isChecked()
+
+    @property
     def mcmc_val(self) -> bool:
         return self.mcmc_check.isChecked()
 
@@ -480,6 +494,8 @@ class AdvancedPanel(QWidget):
             self.dry_run_check.setChecked(bool(values["dry_run"]))
         if "html_report" in values:
             self.html_report_check.setChecked(bool(values["html_report"]))
+        if "force" in values:
+            self.force_check.setChecked(bool(values["force"]))
         if "mcmc" in values:
             self.mcmc_check.setChecked(bool(values["mcmc"]))
         if "mcmc_iters" in values:

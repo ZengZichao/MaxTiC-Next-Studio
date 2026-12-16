@@ -57,6 +57,8 @@ from .params import (
     params_to_json,
     json_to_params,
     params_to_cli_command,
+    existing_output_files,
+    validate_config_params,
     ValidationError,
 )
 from .run_engine import RunEngine
@@ -95,7 +97,9 @@ _EXAMPLE_CONSTRAINTS = os.path.join(_PROJECT_ROOT, "examples", "Cyano_CUTConstra
 _ADV_ONLY_KEYS = {"mcmc", "mcmc_iters", "mcmc_temperature", "html_report"}
 
 # 运行阶段文案 key（用于 i18n 即时刷新阶段标签）
-_STAGE_KEYS = {"stage_running", "stage_render", "stage_loading_tree", "stage_ranking"}
+# ：只保留**真的会被发出**的阶段。旧版还留着 stage_loading_tree /
+# stage_ranking 两条文案，但 run_engine 从不发出这两个 key，界面上永远看不到它们。
+_STAGE_KEYS = {"stage_running", "stage_render"}
 
 
 def _language_label(code: str) -> str:
@@ -336,6 +340,8 @@ class MainWindow(QMainWindow):
         # 状态文案只放短词；长消息（示例数据路径等）走底部状态栏，
         # 否则它会把整条工具条挤成一团
         self.status_label.setMaximumWidth(160)
+        # 记录状态的**语义键**（而不是已翻译的文本），切语言时据此重渲染
+        self._status_keys: tuple = ("status_ready",)
 
         tl.addWidget(self.btn_run)
         tl.addWidget(self.btn_cancel)
@@ -456,60 +462,62 @@ class MainWindow(QMainWindow):
         menubar = self.menuBar()
 
         # ---- 文件 ----
-        file_menu = menubar.addMenu(_("menu_file"))
+        self._menu_file = menubar.addMenu(_("menu_file"))
         self.action_open_config = QAction(_("action_open_config"), self)
         self.action_open_config.setShortcut(QKeySequence("Ctrl+O"))
         self.action_open_config.triggered.connect(self._open_config)
-        file_menu.addAction(self.action_open_config)
+        self._menu_file.addAction(self.action_open_config)
 
         self.action_save_config = QAction(_("action_save_config"), self)
         self.action_save_config.setShortcut(QKeySequence("Ctrl+S"))
         self.action_save_config.triggered.connect(self._save_config)
-        file_menu.addAction(self.action_save_config)
+        self._menu_file.addAction(self.action_save_config)
 
-        file_menu.addSeparator()
-        action_exit = QAction(_("action_exit"), self)
-        action_exit.setShortcut(QKeySequence("Ctrl+Q"))
-        action_exit.triggered.connect(self.close)
-        file_menu.addAction(action_exit)
+        self._menu_file.addSeparator()
+        self.action_exit = QAction(_("action_exit"), self)
+        self.action_exit.setShortcut(QKeySequence("Ctrl+Q"))
+        self.action_exit.triggered.connect(self.close)
+        self._menu_file.addAction(self.action_exit)
 
         # ---- 运行 ----
-        run_menu = menubar.addMenu(_("menu_run"))
+        self._menu_run = menubar.addMenu(_("menu_run"))
         self.action_start = QAction(_("action_start"), self)
         self.action_start.setShortcut(QKeySequence("Ctrl+R"))
         self.action_start.triggered.connect(self._on_run)
-        run_menu.addAction(self.action_start)
+        self._menu_run.addAction(self.action_start)
 
         self.action_cancel = QAction(_("action_cancel"), self)
         self.action_cancel.triggered.connect(self._on_cancel)
-        run_menu.addAction(self.action_cancel)
+        self._menu_run.addAction(self.action_cancel)
 
-        run_menu.addSeparator()
+        self._menu_run.addSeparator()
         self.action_demo = QAction(_("action_demo"), self)
         self.action_demo.triggered.connect(self._load_demo)
-        run_menu.addAction(self.action_demo)
+        self._menu_run.addAction(self.action_demo)
 
         # ---- 视图 ----
-        view_menu = menubar.addMenu(_("menu_view"))
+        self._menu_view = menubar.addMenu(_("menu_view"))
         self.action_toggle_log = QAction(_("action_toggle_log"), self)
         self.action_toggle_log.setCheckable(True)
         self.action_toggle_log.setChecked(True)
         self.action_toggle_log.toggled.connect(self._toggle_log)
-        view_menu.addAction(self.action_toggle_log)
+        self._menu_view.addAction(self.action_toggle_log)
 
-        action_reset_layout = QAction(_("action_reset_layout"), self)
-        action_reset_layout.triggered.connect(self._reset_layout)
-        view_menu.addAction(action_reset_layout)
+        self.action_reset_layout = QAction(_("action_reset_layout"), self)
+        self.action_reset_layout.triggered.connect(self._reset_layout)
+        self._menu_view.addAction(self.action_reset_layout)
 
         # ---- 设置 ----
-        settings_menu = menubar.addMenu(_("menu_settings"))
-        lang_menu = settings_menu.addMenu(_("action_language"))
+        self._menu_settings = menubar.addMenu(_("menu_settings"))
+        self._lang_menu = self._menu_settings.addMenu(_("action_language"))
+        self._lang_menu_actions = {}
         for lang in available_languages():
             action = QAction(_language_label(lang), self)
             action.setCheckable(True)
             action.setChecked(get_language() == lang)
             action.triggered.connect(lambda checked, lang_=lang: self._switch_language(lang_))
-            lang_menu.addAction(action)
+            self._lang_menu.addAction(action)
+            self._lang_menu_actions[lang] = action
 
         # 深色主题切换
         theme_action = QAction(_("action_dark_theme"), self)
@@ -517,22 +525,64 @@ class MainWindow(QMainWindow):
         app = QApplication.instance()
         theme_action.setChecked(bool(app.property("maxTic-dark")) if app else False)
         theme_action.toggled.connect(self._toggle_dark_theme)
-        settings_menu.addAction(theme_action)
+        self._menu_settings.addAction(theme_action)
         self.theme_action = theme_action
 
         # ---- 帮助 ----
-        help_menu = menubar.addMenu(_("menu_help"))
-        action_about = QAction(_("action_about"), self)
-        action_about.triggered.connect(self._show_about)
-        help_menu.addAction(action_about)
+        self._menu_help = menubar.addMenu(_("menu_help"))
+        self.action_about = QAction(_("action_about"), self)
+        self.action_about.triggered.connect(self._show_about)
+        self._menu_help.addAction(self.action_about)
 
-        action_cli_docs = QAction(_("action_cli_docs"), self)
-        action_cli_docs.triggered.connect(self._open_cli_docs)
-        help_menu.addAction(action_cli_docs)
+        self.action_cli_docs = QAction(_("action_cli_docs"), self)
+        self.action_cli_docs.triggered.connect(self._open_cli_docs)
+        self._menu_help.addAction(self.action_cli_docs)
 
-        action_check_update = QAction(_("action_check_update"), self)
-        action_check_update.triggered.connect(self._check_update)
-        help_menu.addAction(action_check_update)
+        self.action_check_update = QAction(_("action_check_update"), self)
+        self.action_check_update.triggered.connect(self._check_update)
+        self._menu_help.addAction(self.action_check_update)
+
+    def _retranslate_menus(self):
+        """只刷新文案与勾选态，**不重建**菜单。
+
+        ：旧实现每次切语言都 ``menuBar().clear()`` + ``_build_menus()``：
+        (1) 旧 QAction 以 ``self`` 为父对象继续存活 → 两次切换后 73 个 QAction、
+        ``Ctrl+R/S/O/Q`` 各 3 份，内存只增不减；(2) 新建的「开始」默认可用，
+        运行中切语言就把入口重新打开（见 :meth:`_on_run` 的重入保护）。
+        """
+        self._menu_file.setTitle(_("menu_file"))
+        self._menu_run.setTitle(_("menu_run"))
+        self._menu_view.setTitle(_("menu_view"))
+        self._menu_settings.setTitle(_("menu_settings"))
+        self._menu_help.setTitle(_("menu_help"))
+        self._lang_menu.setTitle(_("action_language"))
+
+        self.action_open_config.setText(_("action_open_config"))
+        self.action_save_config.setText(_("action_save_config"))
+        self.action_exit.setText(_("action_exit"))
+        self.action_start.setText(_("action_start"))
+        self.action_cancel.setText(_("action_cancel"))
+        self.action_demo.setText(_("action_demo"))
+        self.action_toggle_log.setText(_("action_toggle_log"))
+        self.action_reset_layout.setText(_("action_reset_layout"))
+        self.theme_action.setText(_("action_dark_theme"))
+        self.action_about.setText(_("action_about"))
+        self.action_cli_docs.setText(_("action_cli_docs"))
+        self.action_check_update.setText(_("action_check_update"))
+
+        for code, act in self._lang_menu_actions.items():
+            act.setText(_language_label(code))
+            act.setChecked(code == get_language())
+        # 勾选态跟着真实可见性走，避免"日志已隐藏、菜单却打勾"。
+        # 用 isHidden() 而不是 isVisible()：窗口本身没显示时 isVisible() 恒为假，
+        # 会把"用户没有隐藏日志"误判成隐藏。
+        self.action_toggle_log.blockSignals(True)
+        self.action_toggle_log.setChecked(not self.log_panel.isHidden())
+        self.action_toggle_log.blockSignals(False)
+        app = QApplication.instance()
+        self.theme_action.blockSignals(True)
+        self.theme_action.setChecked(bool(app.property("maxTic-dark")) if app else False)
+        self.theme_action.blockSignals(False)
 
     def _build_statusbar(self):
         self.setStatusBar(QStatusBar())
@@ -585,10 +635,19 @@ class MainWindow(QMainWindow):
             constraints_out=ap.constraints_out_val,
             # output
             output_style=ap.output_style_val,
+            # 覆盖既有产物（核心 --force）
+            force=ap.force_val,
         )
 
     def _on_run(self):
         """点击运行。"""
+        # ：重入保护。运行中再次触发（工具栏「运行」、菜单「开始」、Ctrl+R）必须
+        # 被忽略。旧实现没有这道闸，运行中切一次语言（菜单被重建、「开始」重新
+        # 可用）就能启动第二个 RunEngine：self._engine 被覆盖 → 取消只作用于新
+        # 引擎，关窗只等新引擎 → 旧 QThread 析构时进程 SIGABRT。
+        if self._is_running():
+            self.statusBar().showMessage(_("run_already_running"), 5000)
+            return
         # 先刷新红框态，让错误输入在弹窗之外也有视觉定位
         self.input_panel.validate()
         try:
@@ -603,6 +662,24 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, _("app_title"), msg)
             return
 
+        # ：产物覆盖确认。核心的覆盖守卫是 --force 语义，Studio 过去既没有
+        # 该开关也不提示，于是"同前缀第二次运行"（尤其是重启 Studio 之后）
+        # 只会拿到 FileExistsError。dry-run 不写三件套产物，但仍会写
+        # -o/--constraints-out，故该路径照旧参与确认。
+        existing = existing_output_files(params, include_products=not params.get("dry_run"))
+        if existing and not params.get("force"):
+            reply = QMessageBox.question(
+                self,
+                _("app_title"),
+                _("confirm_overwrite_outputs").format("\n".join(existing)),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if reply != QMessageBox.StandardButton.Yes:
+                return
+            params["force"] = True
+            # 同步控件：本次运行参数与 CLI 预览必须与实际调用一致
+            self.advanced_panel.set_values({"force": True})
+
         # 切换 UI 状态
         self._set_running(True)
         self.log_panel.clear_log()
@@ -616,6 +693,15 @@ class MainWindow(QMainWindow):
         self._engine.finished_err.connect(self._on_finished_err)
         self._engine.cancelled.connect(self._on_cancelled)
         self._engine.start()
+
+    def _is_running(self) -> bool:
+        """当前是否有引擎在跑（取消/重入/关窗判定共用同一份事实）。"""
+        return bool(self._engine is not None and self._engine.isRunning())
+
+    def _set_status(self, *keys: str):
+        """按 i18n key 记状态，切语言时可原样重渲染（不丢「完成/出错」）。"""
+        self._status_keys = tuple(keys)
+        self.status_label.setText(" → ".join(_(k) for k in keys))
 
     def _update_stage(self, key: str):
         text = _(key) if key in _STAGE_KEYS else key
@@ -632,23 +718,23 @@ class MainWindow(QMainWindow):
             )
             if reply == QMessageBox.StandardButton.Yes:
                 self._engine.cancel()
-                self.status_label.setText(_("status_running") + " → " + _("status_cancelled"))
+                self._set_status("status_running", "status_cancelled")
 
     def _on_finished_ok(self, result, elapsed: float):
         self._set_running(False)
-        self.status_label.setText(_("status_done"))
+        self._set_status("status_done")
         self.result_panel.update_result(result, elapsed=elapsed)
 
     def _on_finished_err(self, msg):
         self._set_running(False)
-        self.status_label.setText(_("status_error"))
+        self._set_status("status_error")
         self.result_panel.show_error(_("error_card_text"))
         self.log_panel.append_line(f"ERROR: {msg}")
         QMessageBox.critical(self, _("app_title"), msg)
 
     def _on_cancelled(self):
         self._set_running(False)
-        self.status_label.setText(_("status_cancelled"))
+        self._set_status("status_cancelled")
 
     def _set_running(self, running: bool):
         self.btn_run.setEnabled(not running)
@@ -660,8 +746,7 @@ class MainWindow(QMainWindow):
         if not running:
             self.progress_bar.setValue(0)
             self.stage_label.setVisible(False)
-        if not running:
-            self.status_label.setText(_("status_ready"))
+            self._set_status("status_ready")
 
     # ------------------------------------------------------------------
     # 配置导入导出
@@ -680,7 +765,10 @@ class MainWindow(QMainWindow):
         # 配置文件写入加异常兜底
         try:
             data = params_to_json(params)
-            data["_cli_command"] = params_to_cli_command(params)
+            # ：还没选物种树时不写 _cli_command —— 否则会落下一行
+            # `maxtic-next ""` 的半成品命令（与实时预览的空态守卫同一口径）。
+            if params.get("species_tree_path"):
+                data["_cli_command"] = params_to_cli_command(params)
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2, ensure_ascii=False)
         except (OSError, TypeError, ValueError) as exc:
@@ -723,6 +811,7 @@ class MainWindow(QMainWindow):
             "checkpoint_interval": ap.checkpoint_interval_val,
             "constraints_out": ap.constraints_out_val.strip() or None,
             "output_style": ap.output_style_val,
+            "force": ap.force_val,
         }
         return params
 
@@ -739,14 +828,30 @@ class MainWindow(QMainWindow):
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             QMessageBox.critical(self, _("app_title"), _("err_config_read").format(exc))
             return
+        # ：顶层必须是对象。旧实现直接 data.pop(...)，顶层是数组时抛
+        # AttributeError，弹不出任何提示。
+        if not isinstance(data, dict):
+            QMessageBox.critical(self, _("app_title"), _("err_config_not_object"))
+            return
         data.pop("_cli_command", None)
+        # ：先校验、后应用。旧实现把 JSON 值直接塞进 QSpinBox：
+        # {"seed": "abc"} 抛未捕获 TypeError、{"seed": 999999999999} 抛
+        # OverflowError、{"threshold_constraints": 5} 被静默钳制成 1.0，
+        # 三种都是"界面半加载 + 没有任何提示"。
         try:
             params = json_to_params(data)
-        except Exception as exc:
+            validate_config_params(params)
+        except ValidationError as exc:
+            QMessageBox.critical(self, _("app_title"), _("err_config_bad_value").format(exc))
+            return
+        except (TypeError, ValueError, KeyError) as exc:
             QMessageBox.critical(self, _("app_title"), _("err_config_read").format(exc))
             return
-        self.input_panel.set_values(params)
-        self.advanced_panel.set_values(params)
+        try:
+            self.input_panel.set_values(params)
+            self.advanced_panel.set_values(params)
+        except (TypeError, ValueError, OverflowError) as exc:
+            QMessageBox.critical(self, _("app_title"), _("err_config_read").format(exc))
 
     # ------------------------------------------------------------------
     # 演示数据
@@ -764,7 +869,7 @@ class MainWindow(QMainWindow):
         self.input_panel.cons_list.addItem(cons)
         # 长文案进底部状态栏：工具条状态标签只放短词，避免把工具条挤变形
         self.statusBar().showMessage(_("demo_loaded").format(tree, cons), 10000)
-        self.status_label.setText(_("status_ready"))
+        self._set_status("status_ready")
 
     # ------------------------------------------------------------------
     # 视图
@@ -809,7 +914,9 @@ class MainWindow(QMainWindow):
         self.btn_reset.setText(_("button_reset_default"))
         self.btn_language.setToolTip(_("tooltip_language"))
         self.btn_theme.setToolTip(_("tooltip_theme"))
-        self.status_label.setText(_("status_ready"))
+        # ：状态标签按记录的语义键重渲染，而不是一律重置为「就绪」——
+        # 旧实现在「完成 / 出错 / 已取消」之后切语言会把结论抹掉。
+        self._set_status(*self._status_keys)
         # CLI 预览组标题
         box = self.cli_preview_edit.parentWidget()
         while box is not None and not isinstance(box, QGroupBox):
@@ -825,10 +932,15 @@ class MainWindow(QMainWindow):
         self.advanced_panel.retranslate()
         self.log_panel.retranslate()
         self.result_panel.retranslate()
-        # 重建菜单（含语言动作勾选状态）
-        self.menuBar().clear()
-        self._build_menus()
+        # 菜单只刷新文案（不重建，见 _retranslate_menus 的说明）
+        self._retranslate_menus()
         self._refresh_pref_buttons()
+        # 菜单不再重建，但按钮/动作的**可用态**必须跟着真实运行态走：
+        # 运行中切语言不得把「开始」重新打开（否则可并发两个 RunEngine）
+        running = self._is_running()
+        self.btn_run.setEnabled(not running)
+        self.btn_cancel.setEnabled(running)
+        self.action_start.setEnabled(not running)
         # 文案长度随语言变化，重新量一次最小高度，避免换语言后又挤上
         M.enforce_metrics(self)
         self._update_cli_preview()

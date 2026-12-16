@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
     QHBoxLayout,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
@@ -141,5 +142,10 @@ class LogPanel(QWidget):
             self, _("log_save"), "maxtic-studio.log", "Text (*.log *.txt)"
         )
         if path:
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(self.text_edit.toPlainText())
+            # ：写失败（目录不存在 / 无权限 / 磁盘满）必须给提示，
+            # 旧实现对 OSError 没有任何兜底，异常一路冒到 Qt 事件循环。
+            try:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(self.text_edit.toPlainText())
+            except OSError as exc:
+                QMessageBox.critical(self, _("app_title"), _("err_log_write").format(exc))
