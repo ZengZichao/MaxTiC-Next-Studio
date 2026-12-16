@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from maxtic_next.config import (
     DEFAULT_MIN_ENDPOINT_HIT_RATE,
     DEFAULT_NEAR_OPTIMAL_TOP_K,
+    DEFAULT_OUTPUT_STYLE,
     MCMC_TEMPERATURE_AUTO,
     RANDOM_TYPE_CHOICES,
     THRESHOLD_CONSTRAINTS_MAX,
@@ -90,6 +91,14 @@ def validate_params(params: Dict[str, Any]) -> None:
     style = params.get("output_style")
     if style is not None and style not in OUTPUT_SUFFIXES:
         raise ValidationError("err_output_style")
+    # ：两阶段约束输出只在适配器模式下有意义 —— 核心在文本模式下会直接
+    # 抛 ValueError，GUI 必须提前拦住，而不是让用户点「运行」后才看到核心报错。
+    if params.get("constraints_out") and not adapter_tool_of(params):
+        raise ValidationError("err_constraints_out_needs_adapter")
+    # ：核心侧已把下列组合从"静默忽略/自行取舍"改为硬报错，GUI 前置拦截，
+    # 免得用户点「运行」后只看到一条核心异常。
+    if params.get("ancestor_map") and not params.get("target_clade"):
+        raise ValidationError("err_ancestor_map_needs_target_clade")
 
 
 def collect_params(
@@ -137,6 +146,7 @@ def collect_params(
     constraints_out: str = "",
     # output
     output_style: str = "short",
+    force: bool = False,
 ) -> Dict[str, Any]:
     """从 GUI 控件值组装 ``api.rank`` 参数字典。
 
@@ -151,13 +161,19 @@ def collect_params(
     # ---- 校验 ----
     if not species_tree:
         raise ValidationError("err_no_species_tree")
+    if not os.path.exists(species_tree):
+        # ：消息里必须带**用户选的那条路径**，而不是内部的 "species_tree" 键名
+        raise ValidationError(f"err_file_not_found:{species_tree}")
     if not os.path.isfile(species_tree):
-        raise ValidationError("err_file_not_found:species_tree")
+        # 路径存在但不是文件（例如把目录拖进了物种树输入框）：不能说"文件不存在"
+        raise ValidationError(f"err_not_a_file:{species_tree}")
     if not constraints:
         raise ValidationError("err_no_constraints")
     for c in constraints:
-        if not os.path.isfile(c):
+        if not os.path.exists(c):
             raise ValidationError(f"err_file_not_found:{c}")
+        if not os.path.isfile(c):
+            raise ValidationError(f"err_not_a_file:{c}")
 
     # ---- 组装 ----
     params: Dict[str, Any] = {
@@ -181,7 +197,6 @@ def collect_params(
     params["output_prefix"] = output_prefix.strip() if output_prefix.strip() else None
 
     # ALE
-    params["from_ale"] = from_ale
     params["ale_min_support"] = ale_min_support
     params["ale_min_family_size"] = ale_min_family_size
     params["ale_cache_dir"] = ale_cache_dir.strip() if ale_cache_dir.strip() else None
@@ -197,12 +212,25 @@ def collect_params(
         params["from_tool"] = effective_tool
     else:
         params["from_tool"] = None
+    # ：核心现在把"``--from-ale`` 与 ``--from`` 同时给出"当错误处理，
+    # 而 ``api.rank(**params)`` 会原样展开这个字典。这里沿用 CLI 预览既有的
+    # "``--from`` 优先"口径做归一：选了工具就不再把 from_ale 置真，
+    # 保证 Studio 永远不会同时发出两个旗标。
+    params["from_ale"] = bool(from_ale) and params["from_tool"] is None
 
     params["artra_transfer_kind"] = artra_transfer_kind
 
     # 剪裁
     params["target_clade"] = target_clade.strip() if target_clade.strip() else None
     params["ancestor_map"] = target_clade_ancestor_map
+    # ：目标类群指向叶子 / 标签不在树中，核心现在会直接报错；GUI 先行判定，
+    # 把"点运行后失败"提前成"点运行前的一条说明"。
+    if params["target_clade"]:
+        issue = target_clade_issue(species_tree, params["target_clade"])
+        if issue == "leaf":
+            raise ValidationError(f"err_target_clade_is_leaf:{params['target_clade']}")
+        if issue == "missing":
+            raise ValidationError(f"err_target_clade_not_in_tree:{params['target_clade']}")
 
     # 运行模式
     params["dry_run"] = dry_run
@@ -214,7 +242,6 @@ def collect_params(
     params["mcmc_temperature"] = mcmc_temperature
     params["mcmc_burn_in"] = mcmc_burn_in
     params["mcmc_thin"] = mcmc_thin
-    validate_params(params)
 
     # 性能
     params["incremental"] = incremental
@@ -226,6 +253,13 @@ def collect_params(
 
     # 输出
     params["output_style"] = output_style
+    # ：覆盖既有产物（对应核心 --force）。Studio 的「运行」是可重复动作，
+    # 产物前缀默认取约束文件名，没有这个开关时第二次运行只能拿到 FileExistsError。
+    params["force"] = force
+
+    # ：校验统一放在**全部字段补齐之后**，否则 output_style / constraints_out
+    # 这类后填的字段永远不会被 validate_params 看到。
+    validate_params(params)
 
     return params
 
@@ -260,12 +294,107 @@ def adapter_fields_for(tool: Optional[str]) -> Tuple[str, ...]:
     return ADAPTER_FIELDS.get(tool or "", ())
 
 
+# ADAPTER_FIELDS 的字段名 → 参数字典里的键名（保存配置时按它做裁剪）
+_ADAPTER_PARAM_KEYS: Dict[str, str] = {
+    "min_support": "ale_min_support",
+    "min_family": "ale_min_family_size",
+    "cache": "ale_cache_dir",
+    "source": "ale_source",
+    "parallel": "ale_parallel",
+    "hit_rate": "adapter_min_endpoint_hit_rate",
+    "quiet": "adapter_quiet",
+    "transfer_kind": "artra_transfer_kind",
+}
+
+
+def consumed_adapter_param_keys(tool: Optional[str]) -> set:
+    """当前工具真正消费的**参数键**集合（未启用适配器时为空集）。"""
+    return {_ADAPTER_PARAM_KEYS[f] for f in adapter_fields_for(tool) if f in _ADAPTER_PARAM_KEYS}
+
+
+def target_clade_issue(species_tree: str, label: str) -> Optional[str]:
+    """用**核心的**树读取器判断「目标类群根节点」标签的问题。
+
+    ：核心侧已把"目标类群指向叶子"从静默接受改为硬报错。这里复用
+    ``maxtic_next.io.parsing.read_newick_file`` + ``Tree.is_leaf`` / ``label_to_node_id``
+    做前置判定（不在此复刻任何剪裁规则），解析失败或 API 不可用时返回 ``None``，
+    由核心在运行期给出结论（GUI 不做猜测）。
+
+    Returns:
+        ``"leaf"``（叶子不能当类群根）、``"missing"``（标签不在树中）、
+        ``None``（合法或无法判定）。
+    """
+    try:
+        from maxtic_next.io.parsing import read_newick_file
+
+        tree = read_newick_file(species_tree)
+    except Exception:
+        return None
+    try:
+        node_id = tree.label_to_node_id(label)
+    except KeyError:
+        return "missing"
+    except Exception:
+        return None
+    try:
+        return "leaf" if tree.is_leaf(node_id) else None
+    except Exception:
+        return None
+
+
+def resolved_output_prefix(params: Dict[str, Any]) -> str:
+    """复现核心的产物前缀口径：显式前缀优先，否则取**第一个**约束文件路径。"""
+    prefix = params.get("output_prefix")
+    if prefix:
+        return str(prefix)
+    cons = params.get("constraints_path")
+    if isinstance(cons, (list, tuple)):
+        cons = cons[0] if cons else ""
+    return str(cons or "")
+
+
+def existing_output_files(params: Dict[str, Any], include_products: bool = True) -> List[str]:
+    """已存在的覆盖敏感产物路径（用于运行前的覆盖确认）。
+
+    覆盖范围：
+    * 三件套（``<prefix>.mt.*.tsv`` 等，按 ``output_style``）；``include_products=False``
+      时不检查（dry-run 不写三件套）；
+    * ``-o/--constraints-out`` 指向的两阶段约束文件 —— 核心侧对它的覆盖
+      同样要求 ``--force``，而且 **dry-run 下也会写**，所以它不受
+      ``include_products`` 影响。
+
+    核心的覆盖守卫是 ``--force`` 语义：目标文件已存在、且不是本进程本次逻辑
+    运行写出的，就抛 ``FileExistsError``。GUI 必须能提前告知并让用户选择覆盖，
+    否则「同一输入第二次运行」只能拿到一个错误对话框。
+    """
+    paths: List[str] = []
+    if include_products:
+        prefix = resolved_output_prefix(params)
+        if prefix:
+            style = params.get("output_style", DEFAULT_OUTPUT_STYLE)
+            suffixes = OUTPUT_SUFFIXES.get(style, OUTPUT_SUFFIXES[DEFAULT_OUTPUT_STYLE])
+            paths = [prefix + suf for suf in suffixes[:3] if os.path.exists(prefix + suf)]
+    constraints_out = params.get("constraints_out")
+    if constraints_out and os.path.exists(str(constraints_out)):
+        paths.append(str(constraints_out))
+    # 显式前缀恰好落在产物路径上时去重
+    return list(dict.fromkeys(paths))
+
+
 def params_to_json(params: Dict[str, Any]) -> Dict[str, Any]:
     """将参数字典序列化为 JSON 可存储的纯字典（去掉 None 值）。
 
     保留所有非 None 值，以便加载后可完整复现一次运行。
+    ：但**当前工具不消费的适配器参数一律不写**——手册写明「选『无』时
+    ``--ale-*`` 等参数不会进入 CLI 预览，也不会写进保存的配置」，而旧实现把
+    ``ale_min_support`` / ``artra_transfer_kind`` 等无条件写进 JSON，读者会以为
+    它们会生效（它们没有消费方）。
     """
-    return {k: v for k, v in params.items() if v is not None}
+    out = {k: v for k, v in params.items() if v is not None}
+    consumed = consumed_adapter_param_keys(adapter_tool_of(params))
+    for key in set(_ADAPTER_PARAM_KEYS.values()) - consumed:
+        out.pop(key, None)
+    return out
 
 
 def json_to_params(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -273,6 +402,122 @@ def json_to_params(data: Dict[str, Any]) -> Dict[str, Any]:
     defaults = _default_params()
     defaults.update(data)
     return defaults
+
+
+# 配置文件的类型 / 范围约束。两端必须与对应 GUI 控件的 setRange 对齐，
+# 否则 QSpinBox.setValue 会静默钳制（甚至对超大整数抛 OverflowError）。
+_CONFIG_INT_RANGES: Dict[str, Tuple[int, int]] = {
+    "seed": (0, 2**31 - 1),
+    "random_trees": (0, 2**31 - 1),
+    "random_type": (0, 2),
+    "mcmc_iters": (1, 10**9),
+    "ale_min_family_size": (1, 100_000),
+}
+_CONFIG_FLOAT_RANGES: Dict[str, Tuple[float, float]] = {
+    "local_search": (0.0, 1e9),
+    "temperature": (0.0001, 1e6),
+    "min_transfer_distance": (0.0, 1e9),
+    "threshold_constraints": (THRESHOLD_CONSTRAINTS_MIN, THRESHOLD_CONSTRAINTS_MAX),
+    "mcmc_temperature": (MCMC_TEMPERATURE_AUTO, 1e6),
+    "checkpoint_interval": (0.1, 1e6),
+    "ale_min_support": (0.0, 1.0),
+    "adapter_min_endpoint_hit_rate": (0.0, 1.0),
+}
+_CONFIG_BOOL_FIELDS = (
+    "from_ale",
+    "ancestor_map",
+    "dry_run",
+    "html_report",
+    "mcmc",
+    "incremental",
+    "adapter_quiet",
+    "force",
+)
+_CONFIG_STR_FIELDS = (
+    "species_tree_path",
+    "output_prefix",
+    "ale_cache_dir",
+    "target_clade",
+    "checkpoint_path",
+    "constraints_out",
+)
+_CONFIG_ENUMS: Dict[str, Tuple[Any, ...]] = {
+    "ale_source": ("trf", "rec"),
+    "ale_parallel": ("process", "thread"),
+    "artra_transfer_kind": ("all", "replacing", "additive"),
+    "from_tool": (None, "none", "auto", "ale", "ranger", "eccetera", "artra", "alerax"),
+    "output_style": tuple(OUTPUT_SUFFIXES),
+}
+
+
+def _is_number(value: Any) -> bool:
+    """是否是数值（布尔值在 Python 里也是 int，这里必须排除）。"""
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _config_value_error(key: str, value: Any) -> "ValidationError":
+    """构造"配置项取值不合法"的错误信息（``键=值``，供上层套进 i18n 模板）。"""
+    return ValidationError(f"{key}={value!r}")
+
+
+def validate_config_params(params: Dict[str, Any]) -> None:
+    """校验从 JSON 读入的参数字典（「打开配置」路径专用）。
+
+    与 :func:`validate_params` 的分工：后者校验 ``api.rank`` 的语义合法性，
+    本函数额外校验**类型与 GUI 控件可承载的取值范围**。旧实现把 JSON 值直接塞进
+    ``QSpinBox.setValue``：``{"seed": "abc"}`` 抛未捕获 ``TypeError``、
+    ``{"seed": 999999999999}`` 抛 ``OverflowError``、``{"threshold_constraints": 5}``
+    被静默钳制成 1.0 —— 三种都表现为"界面半加载且没有任何提示"。
+
+    不合法时抛 :class:`ValidationError`，消息形如 ``key=value``。
+    """
+    for key, (lo, hi) in _CONFIG_INT_RANGES.items():
+        if key not in params:
+            continue
+        value = params[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise _config_value_error(key, value)
+        if isinstance(value, float) and not value.is_integer():
+            raise _config_value_error(key, value)
+        if not (lo <= int(value) <= hi):
+            raise _config_value_error(key, value)
+
+    for key, (fmin, fmax) in _CONFIG_FLOAT_RANGES.items():
+        if key not in params:
+            continue
+        value = params[key]
+        if not _is_number(value) or not (fmin <= float(value) <= fmax):
+            raise _config_value_error(key, value)
+
+    for key in ("mcmc_burn_in", "mcmc_thin", "top_k"):
+        value = params.get(key)
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise _config_value_error(key, value)
+
+    for key in _CONFIG_BOOL_FIELDS:
+        if key in params and not isinstance(params[key], bool):
+            raise _config_value_error(key, params[key])
+
+    for key in _CONFIG_STR_FIELDS:
+        value = params.get(key)
+        if value is not None and not isinstance(value, str):
+            raise _config_value_error(key, value)
+
+    for key, allowed in _CONFIG_ENUMS.items():
+        if key in params and params[key] not in allowed:
+            raise _config_value_error(key, params[key])
+
+    cons = params.get("constraints_path")
+    if cons is not None:
+        if isinstance(cons, str):
+            pass
+        elif isinstance(cons, (list, tuple)):
+            if not all(isinstance(c, str) for c in cons):
+                raise _config_value_error("constraints_path", cons)
+        else:
+            raise _config_value_error("constraints_path", cons)
 
 
 def _default_params() -> Dict[str, Any]:
@@ -313,6 +558,7 @@ def _default_params() -> Dict[str, Any]:
         "checkpoint_interval": 60.0,
         "constraints_out": None,
         "output_style": "short",
+        "force": False,
     }
 
 
@@ -361,7 +607,13 @@ def params_to_cli_command(params: Dict[str, Any]) -> str:
     # 每个参数只在"当前工具真的消费它"时才输出：未启用适配器时整段消失，
     # 启用 ALE 时也不该带上它并不读的 --min-endpoint-hit-rate。
     fields = set(adapter_fields_for(tool))
-    if "transfer_kind" in fields and tool == "artra" and params.get("artra_transfer_kind") != "all":
+    # 自动检测也可能把输入判成 ARTra，因此它的转移类别同样要出现在可复现命令里
+    # （旧实现只给 tool == "artra" 输出，选「自动检测」时该旗标凭空消失）。
+    if (
+        "transfer_kind" in fields
+        and tool in ("artra", "auto")
+        and params.get("artra_transfer_kind") != "all"
+    ):
         parts.append(f"--artra-transfer-kind {params['artra_transfer_kind']}")
     if "min_support" in fields and params.get("ale_min_support") != 0.05:
         parts.append(f"--ale-min-support {params['ale_min_support']}")
@@ -422,6 +674,10 @@ def params_to_cli_command(params: Dict[str, Any]) -> str:
     # 输出前缀（GUI 与 CLI 预览一致性）
     if params.get("output_prefix"):
         parts.append(f'-p "{params["output_prefix"]}"')
+
+    # 覆盖既有产物（核心 --force）：与 GUI 的运行前覆盖确认同源
+    if params.get("force"):
+        parts.append("--force")
 
     # 输出风格
     if params.get("output_style") != "short":

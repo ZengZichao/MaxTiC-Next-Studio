@@ -34,27 +34,44 @@ from .. import metrics as M
 
 
 class _DropLineEdit(QLineEdit):
-    """支持把文件或文件夹拖进来设值的 QLineEdit。"""
+    """支持把文件或文件夹拖进来设值的 QLineEdit。
+
+    ：不接受的拖拽必须 ``ignore()`` 并给出提示。旧实现无论拖进来的是
+    目录还是失效路径都 ``acceptProposedAction()``，但字段值不变 —— 表现为
+    "拖拽被接受了，却什么也没发生"。
+    """
 
     def __init__(self, parent=None, is_dir: bool = False):
         super().__init__(parent)
         self._is_dir = is_dir
         self.setAcceptDrops(True)
 
+    def _accepts(self, path: str) -> bool:
+        return os.path.isdir(path) if self._is_dir else os.path.isfile(path)
+
+    def _reject_hint(self) -> str:
+        return _("err_drop_not_dir") if self._is_dir else _("err_drop_not_file")
+
     def dragEnterEvent(self, event: QDragEnterEvent):
-        if event.mimeData().hasUrls():
+        urls = event.mimeData().urls() if event.mimeData().hasUrls() else []
+        path = urls[0].toLocalFile() if urls else ""
+        if path and self._accepts(path):
+            self.setToolTip("")
             event.acceptProposedAction()
+        else:
+            self.setToolTip(self._reject_hint())
+            event.ignore()
 
     def dropEvent(self, event: QDropEvent):
-        urls = event.mimeData().urls()
-        if urls:
-            path = urls[0].toLocalFile()
-            if self._is_dir:
-                if os.path.isdir(path):
-                    self.setText(path)
-            elif os.path.isfile(path):
-                self.setText(path)
+        urls = event.mimeData().urls() if event.mimeData().hasUrls() else []
+        path = urls[0].toLocalFile() if urls else ""
+        if path and self._accepts(path):
+            self.setText(path)
+            self.setToolTip("")
             event.acceptProposedAction()
+        else:
+            self.setToolTip(self._reject_hint())
+            event.ignore()
 
 
 def _set_error(widget, on: bool, tooltip: str = ""):
@@ -212,6 +229,9 @@ class InputPanel(QWidget):
         self.dist_spin.setDecimals(2)
         self.dist_spin.setSingleStep(0.5)
         self.dist_spin.setValue(0.0)
+        # ：只对带 distance 列的约束生效；适配器输出若整体没有距离，
+        # 核心会直接报错（不再静默忽略），这里给出可读提示。
+        self.dist_spin.setToolTip(_("min_transfer_distance_hint"))
         # buddy 关联
         self.lbl_min_transfer_distance.setBuddy(self.dist_spin)
         core_form.addRow(self.lbl_min_transfer_distance, self.dist_spin)
@@ -281,8 +301,12 @@ class InputPanel(QWidget):
         v = self.tree_edit.text().strip()
         if not v:
             _set_error(self.tree_edit, True, _("err_no_species_tree"))
-        elif not os.path.isfile(v):
+        elif not os.path.exists(v):
             _set_error(self.tree_edit, True, _("err_file_not_found").format(v))
+        elif not os.path.isfile(v):
+            # ：路径存在但不是文件（例如拖进来一个目录）——
+            # 说"文件不存在"会让用户去核对一个实际存在的路径
+            _set_error(self.tree_edit, True, _("err_not_a_file").format(v))
         else:
             _set_error(self.tree_edit, False)
 
@@ -358,6 +382,7 @@ class InputPanel(QWidget):
         self.lbl_demo.setText(_("demo_hint"))
         self.tree_edit.setPlaceholderText(_("species_tree"))
         self.output_prefix_edit.setPlaceholderText(_("output_prefix_hint"))
+        self.dist_spin.setToolTip(_("min_transfer_distance_hint"))
 
     # ------------------------------------------------------------------
     # 取值

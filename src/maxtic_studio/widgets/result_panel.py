@@ -240,11 +240,20 @@ class _ChartWidget(QWidget):
         self._canvas.draw()
 
     def save_figure(self, path: str) -> bool:
-        """保存图表到文件（PNG / PDF 等，按扩展名）。"""
+        """保存图表到文件（PNG / PDF 等，按扩展名）。
+
+        返回 ``False`` 表示**没有可保存的图表**（matplotlib 不可用 / 画布未建立），
+        调用方必须据此提示用户，而不是静默不产出文件。
+        """
         if self._canvas is None:
             return False
         self._canvas.figure.savefig(path, dpi=150)
         return True
+
+    @property
+    def available(self) -> bool:
+        """图表是否可用（matplotlib 导入与后端初始化都成功）。"""
+        return not self._unavailable
 
 
 class ResultPanel(QWidget):
@@ -259,6 +268,9 @@ class ResultPanel(QWidget):
         self._elapsed = None
         self._mode = self._MODE_EMPTY
         self._error_text = ""
+        # 用户是否亲手调过列宽：调过之后 auto-fit 必须让位，否则下一次视口
+        # resize（或任何间接触发的 _fit_node_column）会把拖出来的宽度改回去
+        self._manual_columns = False
         self._build_ui()
         self._wire_links()
 
@@ -391,17 +403,30 @@ class ResultPanel(QWidget):
 
         # 视口尺寸变化时把剩余宽度分给节点标签列（不影响手动拖拽的 Interactive 语义）
         self.table_view.viewport().installEventFilter(self)
+        # 表头上的鼠标按下 = 用户开始拖列宽：此后停止 auto-fit
+        self.table_view.horizontalHeader().installEventFilter(self)
 
     def eventFilter(self, obj, event):
         if obj is self.table_view.viewport() and event.type() == QEvent.Type.Resize:
             self._fit_node_column()
+        elif (
+            obj is self.table_view.horizontalHeader()
+            and event.type() == QEvent.Type.MouseButtonPress
+        ):
+            # 用户接手列宽控制权：不再被 resize / 新行数据自动改回
+            self._manual_columns = True
         return super().eventFilter(obj, event)
 
     # ------------------------------------------------------------------
     # 列宽
     # ------------------------------------------------------------------
     def _fit_columns(self) -> None:
-        """按内容初始化各列宽度：内容列自适应，「节点标签」列吃掉剩余宽度。"""
+        """按内容初始化各列宽度：内容列自适应，「节点标签」列吃掉剩余宽度。
+
+        只在**新结果**到来时调用，因此顺带把"用户手动调过列宽"的标记复位
+        （新数据 → 重新初始化一次列宽是合理的）。
+        """
+        self._manual_columns = False
         tv = self.table_view
         for col in (0, 2, 3, 4):
             tv.resizeColumnToContents(col)
@@ -412,6 +437,9 @@ class ResultPanel(QWidget):
 
     def _fit_node_column(self) -> None:
         """把表格视口的剩余宽度分给「节点标签」列（保持可拖拽）。"""
+        if self._manual_columns:
+            # 用户拖过列宽后，视口 resize 不得再改写它
+            return
         tv = self.table_view
         fixed = sum(tv.columnWidth(c) for c in (0, 2, 3, 4))
         avail = tv.viewport().width() - fixed
@@ -433,6 +461,10 @@ class ResultPanel(QWidget):
         self.chart_widget.update_chart(self.table_model.get_node_scores(), highlight_label=label)
 
     def _set_empty_guide(self):
+        # ：空状态的字号/字体是设计令牌的一部分；dry-run 会把 placeholder
+        # 临时改成 10pt 等宽用于显示预检报告，清空结果时必须恢复，否则「还没有
+        # 结果」会永久停在等宽 10pt（旧实现只靠下一次切语言顺手改回来）。
+        self.placeholder.setFont(M.font(M.FONT_PRIMARY_PT))
         self.placeholder.setText(_("empty_guide_title") + " " + _("empty_guide_steps"))
 
     def retranslate(self):
@@ -561,8 +593,11 @@ class ResultPanel(QWidget):
 
     def _set_buttons(self, enabled: bool, report: bool = True):
         self.btn_csv.setEnabled(enabled)
-        self.btn_png.setEnabled(enabled)
-        self.btn_pdf.setEnabled(enabled)
+        # ：没有图表可导出时，PNG/PDF 按钮必须禁用。旧实现无条件启用，
+        # 而 save_figure 在 matplotlib 不可用时返回 False → 点击静默不产出文件。
+        chart = self.chart_widget.available
+        self.btn_png.setEnabled(enabled and chart)
+        self.btn_pdf.setEnabled(enabled and chart)
         self.btn_report.setEnabled(enabled and report)
 
     # ------------------------------------------------------------------
@@ -618,7 +653,8 @@ class ResultPanel(QWidget):
         if path:
             # 导出加异常兜底
             try:
-                self.chart_widget.save_figure(path)
+                if not self.chart_widget.save_figure(path):
+                    QMessageBox.warning(self, _("app_title"), _("chart_unavailable"))
             except Exception as exc:
                 QMessageBox.critical(self, _("app_title"), str(exc))
 
@@ -629,6 +665,7 @@ class ResultPanel(QWidget):
         if path:
             # 导出加异常兜底
             try:
-                self.chart_widget.save_figure(path)
+                if not self.chart_widget.save_figure(path):
+                    QMessageBox.warning(self, _("app_title"), _("chart_unavailable"))
             except Exception as exc:
                 QMessageBox.critical(self, _("app_title"), str(exc))
