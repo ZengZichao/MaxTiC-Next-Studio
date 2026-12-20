@@ -115,7 +115,7 @@ main()
   | 所选工具 | 对应 CLI | 页面上出现的参数 |
   |---|---|---|
   | 无 | ——（按原生 TSV 解析） | 仅一行说明 |
-  | 自动检测 | `--from auto` | 通用 5 项 + 端点命中率 + ARTra 转移类别 |
+  | 自动检测 | `--from auto` | 通用 5 项 + 端点命中率 + ARTra 转移类别 + 约束来源口径 |
   | ALE | `--from ale` | 通用 5 项 + 约束来源口径（`--ale-source`） |
   | RANGER-DTLx / ecceTERA / AleRax | `--from ranger` 等 | 通用 5 项 + 端点命中率 |
   | ARTra | `--from artra` | 通用 5 项 + 端点命中率 + 转移类别 |

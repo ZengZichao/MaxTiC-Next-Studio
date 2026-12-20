@@ -275,7 +275,11 @@ _ZH: Dict[str, str] = {
     "log_report_en_started": "正在生成英文版 HTML 报告…",
     "log_report_en_failed": "英文版 HTML 报告生成失败（不影响运行结果）：{}",
     "task_still_running": "任务仍在运行中",
-    "task_still_running_hint": "等待 5 秒后任务仍未完成。是否强制关闭窗口？强制关闭可能丢失数据。",
+    "task_still_running_hint": (
+        "等待 5 秒后任务仍未完成。已请求取消，任务会在下一个迭代边界停止；"
+        "窗口会在任务结束后自动关闭（不会强杀线程，以免损坏产物或残留资源）。"
+    ),
+    "button_keep_waiting": "继续等待",
     "yes": "是",
     "no": "否",
     # ---- 对话框 ----
@@ -568,7 +572,13 @@ _EN: Dict[str, str] = {
     "log_report_en_started": "Writing the English HTML report…",
     "log_report_en_failed": "Failed to write the English HTML report (result unaffected): {}",
     "task_still_running": "Task is still running",
-    "task_still_running_hint": "The task did not finish within 5 seconds. Force close the window? Data may be lost.",
+    "task_still_running_hint": (
+        "The task did not finish within 5 seconds. Cancellation has been requested and "
+        "the task will stop at the next iteration boundary; the window closes itself "
+        "once the task ends (the thread is never killed, to avoid corrupting outputs "
+        "or leaking resources)."
+    ),
+    "button_keep_waiting": "Keep waiting",
     "yes": "Yes",
     "no": "No",
     # ---- dialogs ----
