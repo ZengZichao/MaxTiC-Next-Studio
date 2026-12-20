@@ -85,6 +85,7 @@ class _FakeEngine(QObject):
     finished_err = Signal(str)
     cancelled = Signal()
     stage_changed = Signal(str)
+    finished = Signal()  # QThread.finished：U-02 方案 A 的关窗兜底依赖它
 
     instances = []
 

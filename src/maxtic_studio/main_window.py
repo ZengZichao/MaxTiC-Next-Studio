@@ -170,6 +170,8 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self._engine: Optional[RunEngine] = None
+        # 用户已请求关窗、但子线程还没结束：等终态信号到达后再真正 close()（U-02）
+        self._close_when_finished = False
 
         self._load_settings()
         self._build_ui()
@@ -692,6 +694,9 @@ class MainWindow(QMainWindow):
         self._engine.finished_ok.connect(self._on_finished_ok)
         self._engine.finished_err.connect(self._on_finished_err)
         self._engine.cancelled.connect(self._on_cancelled)
+        # ：QThread.finished 在 run() 返回后发出（此时 isRunning() 必为 False），
+        # 用它兜底"挂起的关窗请求"，避免终态信号与线程结束的时序差异导致窗口不关。
+        self._engine.finished.connect(self._on_engine_finished)
         self._engine.start()
 
     def _is_running(self) -> bool:
@@ -724,6 +729,7 @@ class MainWindow(QMainWindow):
         self._set_running(False)
         self._set_status("status_done")
         self.result_panel.update_result(result, elapsed=elapsed)
+        self._close_if_pending()
 
     def _on_finished_err(self, msg):
         self._set_running(False)
@@ -731,10 +737,12 @@ class MainWindow(QMainWindow):
         self.result_panel.show_error(_("error_card_text"))
         self.log_panel.append_line(f"ERROR: {msg}")
         QMessageBox.critical(self, _("app_title"), msg)
+        self._close_if_pending()
 
     def _on_cancelled(self):
         self._set_running(False)
         self._set_status("status_cancelled")
+        self._close_if_pending()
 
     def _set_running(self, running: bool):
         self.btn_run.setEnabled(not running)
@@ -993,24 +1001,47 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     # 关闭事件
     # ------------------------------------------------------------------
+    # 关窗等待子线程收尾的时长（毫秒）。超时后**只允许继续等待**，绝不强杀。
+    _CLOSE_WAIT_MS = 5000
+
     def closeEvent(self, event):
         self._save_settings()
-        if self._engine and self._engine.isRunning():
-            # 请求中断 + 取消标志，等待后仍在运行时给用户选择
-            self._engine.requestInterruption()
-            self._engine.cancel()
-            if not self._engine.wait(5000):
-                box = QMessageBox(self)
-                box.setWindowTitle(_("app_title"))
-                box.setText(_("task_still_running"))
-                box.setInformativeText(_("task_still_running_hint"))
-                box.setStandardButtons(
-                    QMessageBox.StandardButton.Close | QMessageBox.StandardButton.Cancel
-                )
-                if box.exec() != QMessageBox.StandardButton.Close:
-                    event.ignore()
-                    return
-                # 最后手段：强制终止线程
-                self._engine.terminate()
-                self._engine.wait()
-        event.accept()
+        if not self._is_running():
+            event.accept()
+            return
+        # ：U-02 方案 A。旧实现在 ``wait`` 超时后调用 ``QThread.terminate()``：
+        # 线程若停在 ``guard_global_stdout`` 的 ``with`` 块里被强杀，``finally``
+        # 不会执行 → 进程级 ``STDOUT_LOCK`` 永久不释放（``threading.Lock`` 不能跨线程
+        # 释放）、``sys.stdout`` 仍指向已死任务的流；检查点/缓存写入也可能被截断。
+        # 现在只做**协作式**取消 + 有限等待，超时也不强杀：窗口保持打开，
+        # 任务结束（正常/出错/取消）后由 :meth:`_close_if_pending` 自动关闭。
+        self._engine.requestInterruption()
+        self._engine.cancel()
+        if self._engine.wait(self._CLOSE_WAIT_MS):
+            event.accept()
+            return
+        # 仍未结束：对话框只提供「继续等待」，不提供任何会终止线程的选项
+        box = QMessageBox(self)
+        box.setWindowTitle(_("app_title"))
+        box.setText(_("task_still_running"))
+        box.setInformativeText(_("task_still_running_hint"))
+        keep = box.addButton(_("button_keep_waiting"), QMessageBox.ButtonRole.AcceptRole)
+        box.setDefaultButton(keep)
+        box.setEscapeButton(keep)
+        box.exec()
+        event.ignore()
+        self._close_when_finished = True
+        # 对话框期间任务可能已经结束（终态信号经事件循环送达），直接收尾
+        if not self._is_running():
+            self._close_when_finished = False
+            self.close()
+
+    def _close_if_pending(self):
+        """已请求关窗且线程已结束 → 现在真正关闭（U-02 方案 A 的收尾步骤）。"""
+        if self._close_when_finished and not self._is_running():
+            self._close_when_finished = False
+            self.close()
+
+    def _on_engine_finished(self):
+        """``QThread.finished``：线程真正退出后的兜底收尾（见 :meth:`_on_run`）。"""
+        self._close_if_pending()
