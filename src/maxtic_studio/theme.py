@@ -115,7 +115,7 @@ def build_palette(t: Dict[str, str]):
     pal.setColor(QPalette.ColorRole.ButtonText, c("text_1"))
     pal.setColor(QPalette.ColorRole.PlaceholderText, c("text_2"))
     pal.setColor(QPalette.ColorRole.Highlight, c("primary"))
-    pal.setColor(QPalette.ColorRole.HighlightedText, QColor("#FFFFFF"))
+    pal.setColor(QPalette.ColorRole.HighlightedText, c("on_primary"))
     pal.setColor(QPalette.ColorRole.Light, c("surface_alt"))
     pal.setColor(QPalette.ColorRole.Midlight, c("surface_alt"))
     pal.setColor(QPalette.ColorRole.Dark, c("border"))
@@ -240,7 +240,7 @@ QLineEdit, QComboBox {{
     border-radius: 6px;
     padding: 2px 8px;
     selection-background-color: {t["primary"]};
-    selection-color: #FFFFFF;
+    selection-color: {t["on_primary"]};
 }}
 /* 旋钮类：不设垂直 padding，避免数值被裁切；高度统一由 metrics 落地 */
 QSpinBox, QDoubleSpinBox {{
@@ -249,7 +249,7 @@ QSpinBox, QDoubleSpinBox {{
     border-radius: 6px;
     padding: 0px 12px 0px 8px;
     selection-background-color: {t["primary"]};
-    selection-color: #FFFFFF;
+    selection-color: {t["on_primary"]};
 }}
 QSpinBox::up-button, QDoubleSpinBox::up-button {{
     subcontrol-origin: border; subcontrol-position: top right;
@@ -372,7 +372,7 @@ QPlainTextEdit#cliPreview {{
     background: {t["surface_alt"]}; color: {t["text_1"]};
     border: 1px solid {t["border"]}; border-radius: 6px;
     selection-background-color: {t["primary"]};
-    selection-color: #FFFFFF;
+    selection-color: {t["on_primary"]};
 }}
 
 /* ---- 日志（等宽，深色底，双主题稳定） ---- */
@@ -380,7 +380,7 @@ QPlainTextEdit#log {{
     background: {t["log_bg"]}; color: {t["log_fg"]};
     border: 1px solid {t["border"]}; border-radius: 6px;
     selection-background-color: {t["primary"]};
-    selection-color: #FFFFFF;
+    selection-color: {t["on_primary"]};
 }}
 
 /* ---- 菜单 ---- */
