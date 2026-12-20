@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "MaxTiC-Next-Studio"
-version = "0.2.0"
+version = "0.2.1"
 description = "Native desktop front-end (PySide6) for MaxTiC-Next: rank species-tree internal nodes by Maximum Time Consistency."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -31,7 +31,11 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 # 核心算法来自独立仓库 MaxTiC-Next（https://github.com/ZengZichao/MaxTiC-Next）。
-# 双语 HTML 报告依赖核心的 lang 参数（0.2.0 起）；依赖下限随之钉住。
+# 依赖下限 = Studio 实际调用到的最新核心特性：v0.2.0 起已提供 lang / force / top_k /
+# stop_check / constraints_out 以及本仓用到的全部 config 常量，故 0.2.1 仍写 >=0.2.0。
+# 它与 CI/发布用的 CORE_REF（构建可复现的钉版，当前 v0.3.1）是两件事：CORE_REF 随核心
+# 发版同步 bump；安装期下限只在动用到新 API 时才抬（先例：v0.1.1 未抬，v0.2.0 因首次
+# 依赖核心的 lang 参数才从 >=0.1.0 抬到 >=0.2.0）。
 dependencies = [
     "MaxTiC-Next>=0.2.0",
     "PySide6>=6.5",
