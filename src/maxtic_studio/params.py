@@ -272,7 +272,12 @@ def collect_params(
 # 二者共用一份事实，不会出现"字段看不见但值仍被写进可复现命令"的漏网。
 _ADAPTER_COMMON = ("min_support", "min_family", "cache", "parallel", "quiet")
 ADAPTER_FIELDS: Dict[str, Tuple[str, ...]] = {
-    "auto": _ADAPTER_COMMON + ("hit_rate", "transfer_kind"),
+    # ：自动检测可能把输入判成 ALE，而 ALE 适配器**真的读** ``ale_source``
+    # （trf / rec 会产出不同的约束集，已用核心仓 tests/data/ale_example 实测：
+    # 同一 .uml_rec 在 trf 下得到 ``65->62``、在 rec 下得到 ``65->59``）。
+    # 旧矩阵把 source 藏在 auto 之外，等于让一个会影响结果的参数在界面上不可见、
+    # 在 CLI 预览里也不出现 —— 现在显式展示。
+    "auto": _ADAPTER_COMMON + ("hit_rate", "transfer_kind", "source"),
     "ale": _ADAPTER_COMMON + ("source",),
     "ranger": _ADAPTER_COMMON + ("hit_rate",),
     "eccetera": _ADAPTER_COMMON + ("hit_rate",),

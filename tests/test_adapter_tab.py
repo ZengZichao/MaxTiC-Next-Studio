@@ -57,7 +57,9 @@ _COMMON = {"min_support", "min_family", "cache", "parallel", "quiet"}
 # 这里独立重述一遍：两处都写错成同一个样子的概率远低于一处写错）
 EXPECTED = {
     "none": set(),
-    "auto": _COMMON | {"hit_rate", "transfer_kind"},
+    # ：自动检测可能把输入判成 ALE，而 ALE 适配器真的消费 ale_source
+    # （trf/rec 产出不同约束集），因此该项必须与 ALE 一样可见、且进入 CLI 预览。
+    "auto": _COMMON | {"hit_rate", "transfer_kind", "source"},
     "ale": _COMMON | {"source"},
     "ranger": _COMMON | {"hit_rate"},
     "eccetera": _COMMON | {"hit_rate"},

@@ -187,6 +187,22 @@ class RunEngine(QThread):
                 self.cancelled.emit()
                 return
             self.finished_err.emit(f"{type(exc).__name__}: {exc}")
+        except BaseException as exc:  # noqa: BLE001 - 线程入口必须收敛终态信号
+            # ：``BaseException``（KeyboardInterrupt / SystemExit / 自定义
+            # BaseException）过去会直接穿出 ``QThread.run``：Qt 只打印一行
+            # "Error calling Python override of QThread::run()"，``finished_*``
+            # 一个都不发，主窗口因此永久停在「运行中」——「运行」保持禁用、
+            # 「取消」可点却无效（线程其实已结束），只能重启应用。
+            # 这里把任何逃逸异常收敛成一条终态信号，与 ``Exception`` 分支同口径：
+            # 已请求取消则按取消处理，否则按错误上报（含异常类名与消息）。
+            try:
+                stream.flush()
+            except Exception:  # pragma: no cover
+                pass
+            if self._token.should_stop():
+                self.cancelled.emit()
+                return
+            self.finished_err.emit(f"{type(exc).__name__}: {exc}")
 
 
 def engine_supports_cancellation(api_rank=None) -> bool:

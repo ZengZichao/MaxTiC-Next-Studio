@@ -113,7 +113,7 @@ main()
   | Selected tool | CLI equivalent | Fields shown |
   |---|---|---|
   | None | — (native TSV parsing) | a one-line note only |
-  | Auto-detect | `--from auto` | 5 common + endpoint hit rate + ARTra transfer kind |
+  | Auto-detect | `--from auto` | 5 common + endpoint hit rate + ARTra transfer kind + constraint source |
   | ALE | `--from ale` | 5 common + constraint source (`--ale-source`) |
   | RANGER-DTLx / ecceTERA / AleRax | `--from ranger`, … | 5 common + endpoint hit rate |
   | ARTra | `--from artra` | 5 common + endpoint hit rate + transfer kind |
