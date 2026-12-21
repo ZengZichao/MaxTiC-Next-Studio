@@ -38,18 +38,19 @@ MaxTiC 用「最大时间一致性（MTC）」给物种树内部节点排序，�
 
 | 平台 | 源码安装（pip） | 预编译成品 | 自动化验证 |
 |---|---|---|---|
-| macOS | ✅ 支持 | ✅ GitHub Releases 提供 `MaxTiC-Next-Studio-<版本>-macos.zip`（未公证 `.app`） | `macos-latest` 上做 `.app` 冻结冒烟自检 |
-| Linux | ✅ 支持 | —（需自行用 PyInstaller 构建） | ✅ Ubuntu 22.04 / latest，Python 3.9–3.13，完整 GUI 测试套件 |
-| Windows | ⚠️ 设计上可从源码运行（纯 Python + Qt，`src/` 内无平台分支） | — | 未纳入 CI |
+| macOS | ✅ 支持 | ✅ `MaxTiC-Next-Studio-<版本>-macos.zip`（`.app`；ad-hoc 签名，仅在配置 Apple 签名凭据时公证） | ✅ `macos-latest`（Python 3.12）完整 GUI 测试 + `.app` 冻结与启动冒烟 |
+| Linux | ✅ 支持 | ✅ `MaxTiC-Next-Studio-<版本>-linux-<arch>.tar.gz`（onedir） | ✅ Ubuntu 22.04 / latest（Python 3.9–3.13）完整 GUI 测试 + 产物冻结与启动冒烟 |
+| Windows | ✅ 支持 | ✅ `MaxTiC-Next-Studio-<版本>-windows-<arch>.zip`（onedir，内嵌多尺寸 `.ico`） | ✅ `windows-latest`（Python 3.12）完整 GUI 测试 + 产物冻结与启动冒烟 |
 
 - 运行时本身与平台无关：纯 Python + PySide6（Qt 6）+ matplotlib；路径、设置、文件对话框、
-  拖放与打开报告全部走 `os.path` / Qt 接口。
-- 截至 v0.2.1，**正式二进制发布仅覆盖 macOS**（见
-  [Releases](https://github.com/ZengZichao/MaxTiC-Next-Studio/releases)）：
-  `packaging/maxtic_studio.spec`、`packaging/build_studio_app.sh` 与 `release.yml` 均面向
-  macOS `.app`；Linux / Windows 没有官方成品包。
-- Linux / Windows 上执行 `pyinstaller packaging/maxtic_studio.spec --noconfirm` 会得到普通
-  PyInstaller onedir 目录，且没有自定义应用图标；该路径未在 CI 中验证。详见
+  拖放与打开报告全部走 `os.path` / Qt 接口，`src/` 内没有平台分支；平台相关代码只存在于
+  `packaging/`（macOS 的 `.icns`、Windows 的 `.ico`）。
+- 自 v0.2.2 起，[Releases](https://github.com/ZengZichao/MaxTiC-Next-Studio/releases) 同时
+  发布三平台冻结产物，CI 也会在三个平台上实际冻结并冒烟验证。三平台产物都**没有**商业代码
+  签名证书；macOS 的 ad-hoc 签名不等于公证（在仓库配置好文档列出的 Apple Secrets 后，发布
+  流水线会自动执行 Developer ID 签名与公证）。
+- Linux 产物需要常规桌面图形栈（X11/Wayland、GL/EGL、xkbcommon、fontconfig、D-Bus），中文
+  界面还需要系统装有 CJK 字体（如 `fonts-noto-cjk`）——Qt 不内置字体。首次打开说明与细节见
   [docs/studio.md](docs/studio.md#12-打包分发)。
 
 ## 安装
@@ -118,20 +119,24 @@ maxtic-studio          # 或：python -m maxtic_studio
 
 ## 打包为桌面应用
 
-**macOS**（官方产物路径）：
+一个脚本即可构建当前平台的产物（会清空并重建 `build/` 与 `release/`）：
 
 ```bash
 pip install MaxTiC-Next && pip install -e ".[dev]"   # dev 额外依赖提供 PyInstaller
-bash packaging/build_studio_app.sh                   # 产物：release/MaxTiC-Next-Studio.app
+python packaging/build_studio_bundle.py
+python packaging/check_bundle.py --launch            # 目录结构检查 + offscreen 启动冒烟
 ```
 
-GitHub Releases 附带 `MaxTiC-Next-Studio-<版本>-macos.zip`（解压得到
-`MaxTiC-Next-Studio.app`）。未公证的 `.app` 首次打开会被 Gatekeeper 拦下：右键 → 打开，或
-`xattr -cr release/MaxTiC-Next-Studio.app`。
+| 平台 | `release/` 下的产物 | 发布资产 |
+|---|---|---|
+| macOS | `MaxTiC-Next-Studio.app` | `MaxTiC-Next-Studio-<版本>-macos.zip` |
+| Linux | `MaxTiC-Next-Studio/MaxTiC-Next-Studio`（onedir） | `MaxTiC-Next-Studio-<版本>-linux-<arch>.tar.gz` |
+| Windows | `MaxTiC-Next-Studio/MaxTiC-Next-Studio.exe`（onedir，多尺寸 `.ico`） | `MaxTiC-Next-Studio-<版本>-windows-<arch>.zip` |
 
-**Linux / Windows**（无官方成品包，未在 CI 验证）：按文档可回退为
-`pyinstaller packaging/maxtic_studio.spec --noconfirm`。macOS 的 `BUNDLE` 步骤在这两个平台
-是空操作，因此只会得到普通 onedir 目录（`dist/MaxTiC-Next-Studio/`），且没有自定义应用图标。
+图标统一由 SVG 母版现场渲染：macOS 用 `iconutil` 生成 `.icns`，Windows 用 Pillow 封装 `.ico`
+（matplotlib 已依赖 Pillow）。macOS 上原有的 `bash packaging/build_studio_app.sh` 仍可用，
+内部委托给同一个 Python 脚本。未公证的 `.app` 首次打开会被 Gatekeeper 拦下（右键 → 打开，或
+`xattr -cr release/MaxTiC-Next-Studio.app`）；未签名的 Windows exe 可能触发 SmartScreen。
 详见 [docs/studio.md](docs/studio.md#12-打包分发)。
 
 ## 开发与测试
@@ -144,8 +149,9 @@ ruff format --check src tests packaging
 mypy
 ```
 
-CI 在 Ubuntu 22.04 / latest 上覆盖 Python 3.9–3.13 测试矩阵、lint 与类型检查，并在
-`macos-latest` 上做 `.app` 冻结冒烟自检。开发约定与发布流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+CI 在 Ubuntu 22.04 / latest（Python 3.9–3.13）、`windows-latest` 与 `macos-latest`
+（Python 3.12）上运行完整 GUI 测试套件，另含 lint/类型检查，并在三个平台上做桌面产物冻结与
+启动冒烟。开发约定与发布流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 目录结构
 
@@ -164,8 +170,8 @@ src/maxtic_studio/
 ├── results_view.py    排名表模型
 ├── widgets/           输入 / 高级参数 / 结果 / 日志 四个面板
 └── assets/            maxtic-studio.svg —— 应用图标唯一母版
-packaging/             PyInstaller spec、macOS 一键打包脚本、SVG→.icns/.png 图标生成器
-examples/              演示数据（随 .app 内置）
+packaging/             PyInstaller spec、跨平台构建/自检脚本、SVG→.icns/.ico 图标生成器、macOS 公证辅助脚本
+examples/              演示数据（随冻结产物内置）
 docs/                  使用说明（中 / 英）与文档索引
 tests/                 GUI 冒烟、布局不重叠、适配器显隐矩阵、图标与文档一致性检查
 .github/               CI / 发布流水线、安全策略、CODEOWNERS

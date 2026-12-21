@@ -36,7 +36,7 @@ in the release notes.
 ## Scope / 适用范围
 
 - **In scope / 范围内**：本仓库的 Studio GUI 与打包代码（`src/maxtic_studio/`、`packaging/`）、
-  本仓库发布的构建与分发产物（GitHub Releases 的 macOS `.app` 压缩包）、配置文件加载与
+  本仓库发布的构建与分发产物（GitHub Releases 的 macOS `.app` / Linux / Windows 压缩包）、配置文件加载与
   报告/图表导出路径。
 - **Out of scope / 范围外**：核心算法包 `MaxTiC-Next` 及其发布产物——请通过核心仓库报告
   （https://github.com/ZengZichao/MaxTiC-Next/security/advisories/new）；第三方依赖

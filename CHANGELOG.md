@@ -8,7 +8,31 @@ contain behaviour changes; check the notes before upgrading.
 The core algorithm package [`MaxTiC-Next`](https://github.com/ZengZichao/MaxTiC-Next) keeps
 its own [changelog](https://github.com/ZengZichao/MaxTiC-Next/blob/main/CHANGELOG.md).
 
-## [Unreleased]
+## [0.2.2] - 2026-12-21
+
+Cross-platform release: Windows and macOS now run the full test suite in CI, every release
+publishes frozen desktop bundles for macOS, Linux and Windows, and packaging is a single
+cross-platform script. Validated against core `v0.3.1` (the CI/release pin); the install-time
+floor stays `MaxTiC-Next>=0.2.0`.
+
+### Added
+
+- Windows (`windows-latest`) and macOS (`macos-latest`) runners execute the full GUI test
+  suite at Python 3.12, alongside the Ubuntu 22.04 / latest Python 3.9–3.13 matrix.
+- Cross-platform packaging: `packaging/build_studio_bundle.py` freezes and stages the current
+  platform's bundle (`.app` on macOS, onedir directory on Linux / Windows);
+  `packaging/check_bundle.py --launch` verifies bundled resources and launches the frozen app
+  offscreen as a smoke test. CI runs this build + smoke on all three platforms.
+- GitHub Releases now publish three assets: `MaxTiC-Next-Studio-<version>-macos.zip`,
+  `MaxTiC-Next-Studio-<version>-linux-<arch>.tar.gz` and
+  `MaxTiC-Next-Studio-<version>-windows-<arch>.zip`, built in parallel and published by a
+  single job.
+- Windows executables embed a multi-size `.ico` rendered from the SVG master
+  (`make_app_icon.py --ico` / `build_ico()`); Linux builds keep the bundled SVG as the
+  runtime window icon.
+- Optional macOS Developer ID signing, notarization and stapling in the release workflow via
+  `packaging/notarize_macos.sh`, enabled automatically when the documented Apple secrets are
+  configured (skipped otherwise, leaving the `.app` un-notarized as before).
 
 ### Changed
 
@@ -19,17 +43,28 @@ its own [changelog](https://github.com/ZengZichao/MaxTiC-Next/blob/main/CHANGELO
     same badge set.
   - Install instructions updated: the core package is published on PyPI
     (`pip install MaxTiC-Next`), so the outdated "once published to PyPI" notes were removed.
-  - Added an explicit platform-support matrix (macOS: source + official `.app` bundle,
-    Linux: source + CI-tested, Windows: source only and not covered by CI) and corrected the
-    Linux/Windows PyInstaller notes (onedir output, no custom icon, not verified in CI).
+  - Platform-support matrix now records source install, prebuilt bundle, automated checks and
+    first-launch/font caveats for macOS, Linux and Windows; packaging and CI descriptions
+    match the cross-platform build script.
   - `docs/studio.en.md` caught up with the Chinese guide (immediate language switching,
     theme section, `Ctrl+Shift+L` / `Ctrl+Shift+D` shortcuts); both guides got a table of
     contents, the run-mode tab, the correct `maxtic_studio/cancellation.py` path and the
     correct `.icns` packaging description, and now link core-manual chapters on GitHub.
+    Section 12 was rewritten for three-platform bundles, Linux runtime/font requirements and
+    the optional signing/notarization secrets; section 13 covers `.icns` and `.ico`.
   - Added `docs/README.md` (documentation map and editorial conventions),
     `CONTRIBUTING.md`, `CHANGELOG.md` and `CODE_OF_CONDUCT.md`; updated
-    `.github/SECURITY.md` (supported versions, scope) and the stale dependency comment in
-    `requirements.txt`.
+    `.github/SECURITY.md` (supported versions, scope, all three bundle formats) and the stale
+    dependency comment in `requirements.txt`.
+- `packaging/build_studio_app.sh` is now a thin macOS wrapper around
+  `packaging/build_studio_bundle.py`; `.github/workflows/release.yml` is split into
+  `validate` / `build` (matrix) / `publish` jobs.
+
+### Fixed
+
+- Linux monospace text (log panel, CLI preview) had no explicit family match: the font stack
+  only listed macOS / Windows fonts. Added `DejaVu Sans Mono`, `Liberation Mono` and
+  `Noto Sans Mono` as Linux fallbacks.
 
 ## [0.2.1] - 2026-12-20
 
@@ -129,7 +164,8 @@ CI/release pin); the install-time floor stays `MaxTiC-Next>=0.2.0`.
   PDF export, cooperative cancellation, and a PyInstaller macOS `.app` build.
 - Python 3.9 test coverage and a packaging spec importable below Python 3.11 (via `tomli`).
 
-[Unreleased]: https://github.com/ZengZichao/MaxTiC-Next-Studio/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/ZengZichao/MaxTiC-Next-Studio/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/ZengZichao/MaxTiC-Next-Studio/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/ZengZichao/MaxTiC-Next-Studio/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/ZengZichao/MaxTiC-Next-Studio/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/ZengZichao/MaxTiC-Next-Studio/compare/v0.1.0...v0.1.1

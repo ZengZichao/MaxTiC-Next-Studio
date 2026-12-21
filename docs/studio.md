@@ -2,7 +2,7 @@
 
 > 🌐 English version: [studio.en.md](studio.en.md) · 项目主页：[README.zh.md](../README.zh.md) · 文档索引：[README.md](README.md)
 >
-> 适用版本：MaxTiC-Next Studio **0.2.1**（核心依赖 `MaxTiC-Next>=0.2.0`；发布构建钉 `v0.3.1`）
+> 适用版本：MaxTiC-Next Studio **0.2.2**（核心依赖 `MaxTiC-Next>=0.2.0`；发布构建钉 `v0.3.1`）
 
 MaxTiC-Next Studio 是 MaxTiC-Next 的**原生图形化桌面端**（PySide6 / Qt 6）。
 它与命令行核心共享同一算法（`maxtic_next.api.rank`），但作为**独立仓库、独立发行物**
@@ -30,15 +30,18 @@ MaxTiC-Next Studio 是 MaxTiC-Next 的**原生图形化桌面端**（PySide6 / Q
 
 | 平台 | 源码安装（pip） | 预编译成品 | 自动化验证 |
 |---|---|---|---|
-| macOS | ✅ 支持 | ✅ GitHub Releases 提供 `MaxTiC-Next-Studio-<版本>-macos.zip`（未公证 `.app`） | `macos-latest` 上做 `.app` 冻结冒烟自检 |
-| Linux | ✅ 支持 | —（需自行用 PyInstaller 构建） | ✅ Ubuntu 22.04 / latest，Python 3.9–3.13，完整 GUI 测试套件 |
-| Windows | ⚠️ 设计上可从源码运行（纯 Python + Qt，`src/` 内无平台分支） | — | 未纳入 CI |
+| macOS | ✅ 支持 | ✅ `MaxTiC-Next-Studio-<版本>-macos.zip`（`.app`；ad-hoc 签名，仅在配置 Apple 签名凭据时公证） | ✅ `macos-latest`（Python 3.12）完整 GUI 测试 + `.app` 冻结与启动冒烟 |
+| Linux | ✅ 支持 | ✅ `MaxTiC-Next-Studio-<版本>-linux-<arch>.tar.gz`（onedir） | ✅ Ubuntu 22.04 / latest（Python 3.9–3.13）完整 GUI 测试 + 产物冻结与启动冒烟 |
+| Windows | ✅ 支持 | ✅ `MaxTiC-Next-Studio-<版本>-windows-<arch>.zip`（onedir，内嵌多尺寸 `.ico`） | ✅ `windows-latest`（Python 3.12）完整 GUI 测试 + 产物冻结与启动冒烟 |
 
 - 运行时与平台无关：纯 Python + PySide6（Qt 6）+ matplotlib；路径、设置、文件对话框、拖放
-  与打开报告全部走 `os.path` / Qt 接口，`src/` 中没有 `sys.platform` / `os.name` 分支。
-- 截至 v0.2.1，**正式二进制发布仅覆盖 macOS**；一键打包脚本与发布流水线也是 macOS 专用。
-- Linux / Windows 源码运行属于受支持路径，但没有官方成品包；手动 PyInstaller 构建的注意事项
-  见 [第 12 节](#12-打包分发)。
+  与打开报告全部走 `os.path` / Qt 接口，`src/` 中没有 `sys.platform` / `os.name` 分支；
+  平台相关代码只存在于 `packaging/`（`.icns` / `.ico` 图标与公证脚本）。
+- 自 v0.2.2 起，正式二进制发布覆盖 macOS / Linux / Windows 三平台，CI 在三个平台上实际冻结
+  产物并做启动冒烟。产物均未使用商业代码签名证书；macOS 默认仅有 ad-hoc 签名、未公证（配置
+  仓库 Apple Secrets 后发布流水线会自动签名并公证，见 [第 12 节](#12-打包分发)）。
+- Linux 产物需要常规桌面图形栈与系统 CJK 字体（如 `fonts-noto-cjk`），Qt 不内置字体；
+  详见 [第 12 节](#12-打包分发)。
 
 ## 2. 安装
 
@@ -55,7 +58,7 @@ pip install "git+https://github.com/ZengZichao/MaxTiC-Next-Studio.git"
 第 1 步可以省略：`pyproject.toml` 已声明依赖 `MaxTiC-Next>=0.2.0`，pip 会自动从 PyPI 解析。
 Studio 本身尚未发布到 PyPI，按仓库地址安装。已克隆到本地时改用可编辑安装：
 `pip install -e /path/to/MaxTiC-Next`（或 `pip install MaxTiC-Next`），再在 Studio 仓库根目录
-`pip install -e .`。需要 **Python ≥ 3.9**（CI 覆盖 3.9–3.13）。
+`pip install -e .`。需要 **Python ≥ 3.9**（CI 在 Linux 覆盖 3.9–3.13，Windows / macOS 覆盖 3.12）。
 
 安装后获得一个命令：
 
@@ -237,33 +240,48 @@ main()
 
 ### 预打包应用（随发布一同提供）
 
-GitHub Releases 的每个版本附带 `MaxTiC-Next-Studio-<版本>-macos.zip`，解压得到
-`MaxTiC-Next-Studio.app`。该 `.app` 已冻结 Python 运行时与依赖，无需安装 Python 即可双击运行
-（未公证，首次打开见下方 Gatekeeper 说明）。这是目前**唯一**的官方二进制产物。
+每个 GitHub Release 附带三平台冻结产物（Python 运行时与依赖已内置，无需另装 Python）：
 
-### 自行打包（macOS）
+| 平台 | 资产 | 解压后 | 说明 |
+|---|---|---|---|
+| macOS | `MaxTiC-Next-Studio-<版本>-macos.zip` | `MaxTiC-Next-Studio.app` | 双击运行；未公证时首次打开见下方 Gatekeeper 说明 |
+| Linux | `MaxTiC-Next-Studio-<版本>-linux-<arch>.tar.gz` | `MaxTiC-Next-Studio/`（内含可执行文件 `MaxTiC-Next-Studio`） | 保留可执行位；需要桌面图形栈 |
+| Windows | `MaxTiC-Next-Studio-<版本>-windows-<arch>.zip` | `MaxTiC-Next-Studio/`（内含 `MaxTiC-Next-Studio.exe`） | exe 内嵌多尺寸 `.ico`；未签名，SmartScreen 可能提示 |
 
-打包配置在 `packaging/maxtic_studio.spec`，一键脚本（会清空并重建 `build/` 与 `release/`）：
+- **Linux 运行时依赖**：X11 或 Wayland 桌面、GL/EGL、libxkbcommon、fontconfig、D-Bus 等常规
+  桌面库（与 CI 中 `libgl1 libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1` 对应）。中文
+  界面需要系统装有 CJK 字体（如 `fonts-noto-cjk` / `noto-fonts-cjk`、`fonts-wqy-microhei`）；
+  Qt 不会自带字体，缺少时中文会显示为方框。等宽日志/CLI 预览依次回退 JetBrains Mono、
+  Cascadia Code、Menlo、Consolas、SF Mono、DejaVu Sans Mono、Liberation Mono、Noto Sans Mono。
+- **macOS**：产物在 `macos-latest` 上构建，默认只有 ad-hoc 签名、未公证；配置好仓库 Secrets
+  （见下文“签名与公证”）后发布流水线会自动签名并公证。
+- **Windows**：产物在 `windows-latest` 上构建（x64），没有商业代码签名证书，首次运行可能出现
+  SmartScreen 提示（“更多信息 → 仍要运行”）。
+
+### 自行打包（macOS / Linux / Windows）
+
+打包配置在 `packaging/maxtic_studio.spec`，跨平台一键脚本（会清空并重建 `build/` 与 `release/`）：
 
 ```bash
 pip install MaxTiC-Next && pip install -e ".[dev]"   # dev 额外依赖提供 PyInstaller
-bash packaging/build_studio_app.sh                   # 产物：release/MaxTiC-Next-Studio.app
+python packaging/build_studio_bundle.py              # 产物归位到 release/
+python packaging/check_bundle.py --launch            # 结构检查 + 冻结产物启动冒烟
 ```
 
-发布流水线 `.github/workflows/release.yml` 在推送 `v*` 标签时执行同一脚本，并把 `.app`
-压缩为 `MaxTiC-Next-Studio-<版本>-macos.zip` 发布到 GitHub Release。
+| 平台 | `release/` 下的产物 | 发布流水线打出的资产 |
+|---|---|---|
+| macOS | `MaxTiC-Next-Studio.app` | `MaxTiC-Next-Studio-<版本>-macos.zip` |
+| Linux | `MaxTiC-Next-Studio/MaxTiC-Next-Studio` | `MaxTiC-Next-Studio-<版本>-linux-<arch>.tar.gz` |
+| Windows | `MaxTiC-Next-Studio/MaxTiC-Next-Studio.exe` | `MaxTiC-Next-Studio-<版本>-windows-<arch>.zip` |
 
-### 其他平台（Linux / Windows，未验证）
-
-```bash
-pyinstaller packaging/maxtic_studio.spec --noconfirm   # 默认产物：dist/MaxTiC-Next-Studio/
-```
-
-- PyInstaller 的 `BUNDLE` 目标只在 macOS 生效，在其他平台是空操作；因此该命令在 Linux / Windows
-  上产出的是**普通 onedir 目录**（`dist/MaxTiC-Next-Studio/`），不是 `.app` / 安装包。
-- 非 macOS 上通常没有 `iconutil`，图标脚本会退化为生成 1024 px PNG，spec 不会把它挂到产物上：
-  Linux / Windows 产物**没有自定义应用图标**（Windows 为 PyInstaller 默认 exe 图标）。
-- 该路径**不在 CI 覆盖范围内**，发布流水线也不产出对应成品；仅作为开发者自行冻结的便利路径。
+- macOS 上原有的 `bash packaging/build_studio_app.sh` 仍可用，它只是 `build_studio_bundle.py`
+  的包装。
+- Windows 生成 `.ico` 需要 Pillow（matplotlib 通常已带入；缺失时 `pip install pillow`）。
+- `.github/workflows/release.yml` 在推送 `v*` 标签时先校验 `CITATION.cff` 版本，再在三个平台
+  分别运行同一脚本、`check_bundle.py --launch` 自检并打包成上表资产，最后统一发布到 GitHub
+  Release。
+- 产物为 PyInstaller onedir 目录（依赖在 `_internal/`，示例数据与图标母版随包内置）；不提供
+  系统安装包（dmg / msi / deb / AppImage）。
 
 ### macOS 首次打开
 
@@ -272,6 +290,24 @@ pyinstaller packaging/maxtic_studio.spec --noconfirm   # 默认产物：dist/Max
 - **方法一**：右键 → 打开 → 仍要打开
 - **方法二**：终端执行 `xattr -cr /path/to/MaxTiC-Next-Studio.app`
 
+### 签名与公证（可选，macOS）
+
+`packaging/notarize_macos.sh` 对构建好的 `.app` 执行 Developer ID 签名（hardened runtime）、
+`xcrun notarytool submit --wait` 公证与 `xcrun stapler staple` 装订。发布流水线仅在配置了
+以下仓库 Secrets 时自动调用它（缺少 `MACOS_CERTIFICATE` 时跳过）：
+
+| Secret | 内容 |
+|---|---|
+| `MACOS_CERTIFICATE` | base64 编码的 Developer ID Application `.p12` 证书 |
+| `MACOS_CERTIFICATE_PASSWORD` | `.p12` 密码 |
+| `MACOS_KEYCHAIN_PASSWORD` | CI 临时 keychain 密码（自定义） |
+| `MACOS_SIGN_IDENTITY` | 证书 Common Name（如 `Developer ID Application: Name (TEAMID)`） |
+| `APPLE_ID` | Apple ID 邮箱 |
+| `APPLE_TEAM_ID` | Apple Developer Team ID |
+| `APPLE_APP_PASSWORD` | app 专用密码 |
+
+未配置时产物照常发布，但保持未公证状态。
+
 ## 13. 应用图标
 
 图标只有一份母版：`src/maxtic_studio/assets/maxtic-studio.svg` —— 一棵有根物种树、
@@ -279,15 +315,18 @@ pyinstaller packaging/maxtic_studio.spec --noconfirm   # 默认产物：dist/Max
 配色取自 `theme.py` 的品牌令牌。
 
 - **运行时**：`appicon.py` 定位该 SVG，交给 Qt 直接渲染为窗口图标与 macOS Dock 图块，
-  源码运行、wheel 安装、`.app` 冻结三种形态都能找到它；
-- **打包**：`packaging/make_app_icon.py` 用同一份 SVG 现场光栅化出 `.icns`
+  源码运行、wheel 安装、冻结产物三种形态都能找到它；
+- **macOS 打包**：`packaging/make_app_icon.py` 用同一份 SVG 现场光栅化出 `.icns`
   （Qt SVG 渲染 + macOS `iconutil`；无 `iconutil` 时退化为 1024 px PNG 预览），
-  spec 把生成的 `.icns` 原样放进 `Contents/Resources`，再用 `CFBundleIconFile` 指向它。
+  spec 把生成的 `.icns` 原样放进 `Contents/Resources`，再用 `CFBundleIconFile` 指向它；
+- **Windows 打包**：同一脚本的 `build_ico()` 把 SVG 以 256 px 渲染后用 Pillow 封装成
+  含 16/24/32/48/64/128/256 多档尺寸的 `.ico`，spec 通过 `EXE(icon=...)` 嵌入 exe；
+- **Linux**：窗口图标仍来自包内 SVG（无单文件可执行图标格式约定）。
 
-所以改图标只需改 SVG：仓库里不维护手画的 png/icns，也不存在两处不同步。
-预览：`python packaging/make_app_icon.py --png /tmp/icon.png`。
+所以改图标只需改 SVG：仓库里不维护手画的 png/icns/ico，也不存在多处不同步。
+预览：`python packaging/make_app_icon.py --png /tmp/icon.png`（`--icns` / `--ico` 可导出打包图标）。
 
-> 一个踩过的坑：spec 里**不要**用 `BUNDLE(icon=...)` 传 icns。PyInstaller 会把传入的
+> 一个踩过的坑：macOS 的 spec 里**不要**用 `BUNDLE(icon=...)` 传 icns。PyInstaller 会把传入的
 > icns 重新编码一遍，实测丢掉 512/1024 两档，Retina 下的 Dock 图标就发虚了。现在改为
 > 把我们自己 `iconutil` 出来的 icns 原样放进 `Contents/Resources`，再写 `CFBundleIconFile`。
 

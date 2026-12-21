@@ -8,8 +8,8 @@ authors:
     orcid: https://orcid.org/0000-0001-6553-970X
 repository-code: https://github.com/ZengZichao/MaxTiC-Next-Studio
 url: https://github.com/ZengZichao/MaxTiC-Next-Studio
-version: 0.2.1
-date-released: 2026-12-20
+version: 0.2.2
+date-released: 2026-12-21
 license: CECILL-2.1
 identifiers:
   - type: doi

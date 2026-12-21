@@ -50,7 +50,19 @@ FONT_METRIC_TITLE_PT = 11
 FONT_HINT_PT = 11  # 表单内说明文字
 FONT_MONO_PT = 10
 
-MONO_FAMILIES = ["JetBrains Mono", "Cascadia Code", "Menlo", "Consolas", "SF Mono"]
+# 跨平台等宽字体回退：macOS（Menlo / SF Mono）、Windows（Cascadia Code / Consolas）、
+# Linux（DejaVu Sans Mono / Liberation Mono / Noto Sans Mono）；都缺时再由 Qt 按
+# QFont.StyleHint.Monospace 落到系统默认等宽字体。
+MONO_FAMILIES = [
+    "JetBrains Mono",
+    "Cascadia Code",
+    "Menlo",
+    "Consolas",
+    "SF Mono",
+    "DejaVu Sans Mono",
+    "Liberation Mono",
+    "Noto Sans Mono",
+]
 
 
 def font(pt_size: int, bold: bool = False, mono: bool = False):
