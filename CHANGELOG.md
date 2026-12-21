@@ -67,8 +67,9 @@ floor stays `MaxTiC-Next>=0.2.0`.
   `Noto Sans Mono` as Linux fallbacks.
 - Windows findings from the new CI job: dragged paths are normalised with `os.path.normpath`
   (Qt reports forward-slash paths on Windows, which disagreed with native file-dialog paths);
-  buttons get a font-aware minimum width in `enforce_metrics()` so wider system fonts no longer
-  clip button labels in narrow windows; packaging scripts print ASCII diagnostics to avoid
+  buttons get a font-aware minimum width in `enforce_metrics()` and the main window now refuses
+  to shrink below the layout's minimum width, so wider system fonts no longer clip or overlap
+  labels in narrow windows; packaging scripts print ASCII diagnostics to avoid
   `UnicodeEncodeError` on cp1252 consoles.
 
 ## [0.2.1] - 2026-12-20
