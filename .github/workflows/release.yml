@@ -116,6 +116,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      # gh release 依赖 git 仓库上下文；缺 checkout 时 gh 会报 not a git repository
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
