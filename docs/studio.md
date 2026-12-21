@@ -1,34 +1,71 @@
 # MaxTiC-Next Studio —— 原生桌面端使用说明
 
-> 🌐 English version: [studio.en.md](studio.en.md)
+> 🌐 English version: [studio.en.md](studio.en.md) · 项目主页：[README.zh.md](../README.zh.md) · 文档索引：[README.md](README.md)
+>
+> 适用版本：MaxTiC-Next Studio **0.2.1**（核心依赖 `MaxTiC-Next>=0.2.0`；发布构建钉 `v0.3.1`）
 
 MaxTiC-Next Studio 是 MaxTiC-Next 的**原生图形化桌面端**（PySide6 / Qt 6）。
 它与命令行核心共享同一算法（`maxtic_next.api.rank`），但作为**独立仓库、独立发行物**
 维护：本仓库只依赖已安装的 `MaxTiC-Next` 包，核心包不再包含任何 GUI 代码。
 
-## 安装
+## 目录
+
+1. [平台支持](#1-平台支持)
+2. [安装](#2-安装)
+3. [启动](#3-启动)
+4. [界面布局](#4-界面布局)
+5. [快速开始](#5-快速开始)
+6. [参数说明](#6-参数说明)
+7. [取消运行](#7-取消运行)
+8. [配置管理](#8-配置管理)
+9. [语言切换](#9-语言切换)
+10. [亮暗主题](#10-亮暗主题)
+11. [快捷键](#11-快捷键)
+12. [打包分发](#12-打包分发)
+13. [应用图标](#13-应用图标)
+14. [技术架构](#14-技术架构)
+15. [相关文档](#15-相关文档)
+
+## 1. 平台支持
+
+| 平台 | 源码安装（pip） | 预编译成品 | 自动化验证 |
+|---|---|---|---|
+| macOS | ✅ 支持 | ✅ GitHub Releases 提供 `MaxTiC-Next-Studio-<版本>-macos.zip`（未公证 `.app`） | `macos-latest` 上做 `.app` 冻结冒烟自检 |
+| Linux | ✅ 支持 | —（需自行用 PyInstaller 构建） | ✅ Ubuntu 22.04 / latest，Python 3.9–3.13，完整 GUI 测试套件 |
+| Windows | ⚠️ 设计上可从源码运行（纯 Python + Qt，`src/` 内无平台分支） | — | 未纳入 CI |
+
+- 运行时与平台无关：纯 Python + PySide6（Qt 6）+ matplotlib；路径、设置、文件对话框、拖放
+  与打开报告全部走 `os.path` / Qt 接口，`src/` 中没有 `sys.platform` / `os.name` 分支。
+- 截至 v0.2.1，**正式二进制发布仅覆盖 macOS**；一键打包脚本与发布流水线也是 macOS 专用。
+- Linux / Windows 源码运行属于受支持路径，但没有官方成品包；手动 PyInstaller 构建的注意事项
+  见 [第 12 节](#12-打包分发)。
+
+## 2. 安装
 
 Studio 依赖独立仓库 [`MaxTiC-Next`](https://github.com/ZengZichao/MaxTiC-Next)，先装核心、再装 Studio：
 
 ```bash
-# 1) 核心算法（CLI + Python API）
-pip install "git+https://github.com/ZengZichao/MaxTiC-Next.git"
+# 1) 核心算法（CLI + Python API）；已发布到 PyPI
+pip install MaxTiC-Next
 
 # 2) Studio 桌面端（会一并拉起 PySide6 / matplotlib）
 pip install "git+https://github.com/ZengZichao/MaxTiC-Next-Studio.git"
 ```
 
-已把仓库克隆到本地时，改用可编辑安装即可：`pip install -e /path/to/MaxTiC-Next`，
-再在 Studio 仓库根目录 `pip install -e .`。`MaxTiC-Next` 发布到 PyPI 之后，
-第 1 步直接写 `pip install MaxTiC-Next`，甚至省略——pip 会替本仓库解析该依赖。
+第 1 步可以省略：`pyproject.toml` 已声明依赖 `MaxTiC-Next>=0.2.0`，pip 会自动从 PyPI 解析。
+Studio 本身尚未发布到 PyPI，按仓库地址安装。已克隆到本地时改用可编辑安装：
+`pip install -e /path/to/MaxTiC-Next`（或 `pip install MaxTiC-Next`），再在 Studio 仓库根目录
+`pip install -e .`。需要 **Python ≥ 3.9**（CI 覆盖 3.9–3.13）。
 
 安装后获得一个命令：
-- `maxtic-studio`：GUI 入口
+
+- `maxtic-studio`：GUI 入口（也可用 `python -m maxtic_studio`）
 
 （`maxtic-next` CLI 入口由核心仓库提供，与本仓库无关。）
 
 > **没装 PySide6 时的行为**：`maxtic-studio` 入口点是无条件注册的，直接抛
-> `ModuleNotFoundError` 回溯对用户毫无帮助，因此它先给出安装指引、再**以退出码 3 退出**：
+> `ModuleNotFoundError` 回溯对用户毫无帮助，因此它先给出安装指引（输出为中文）、
+> 再**以退出码 3 退出**：
 >
 > ```
 > $ maxtic-studio
@@ -39,7 +76,7 @@ pip install "git+https://github.com/ZengZichao/MaxTiC-Next-Studio.git"
 > 3
 > ```
 
-## 启动
+## 3. 启动
 
 ```bash
 maxtic-studio
@@ -52,7 +89,7 @@ from maxtic_studio.main import main
 main()
 ```
 
-## 界面布局
+## 4. 界面布局
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
@@ -70,10 +107,10 @@ main()
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-工具条右侧的两个按钮是**语言**与**亮/暗主题**开关（详见下方两节）。
+工具条右侧的两个按钮是**语言**与**亮/暗主题**开关（详见第 9、10 节）。
 左栏与右栏各自包在滚动区里：窗口变矮时出滚动条，控件不会互相压字。
 
-## 快速开始（5 分钟跑通一次示例）
+## 5. 快速开始
 
 1. 启动 `maxtic-studio`
 2. 菜单 → **运行** → **用示例数据演示**（自动加载 `examples/minitree.tree` + `examples/Cyano_CUTConstraints.tsv`）
@@ -82,7 +119,7 @@ main()
 5. 完成后右侧出现排名表与条形图
 6. 点击 **在外部浏览器打开 HTML 报告** 查看交互式报告
 
-## 参数说明
+## 6. 参数说明
 
 ### 输入
 
@@ -93,7 +130,8 @@ main()
 
 > 两者都**透明支持压缩输入**：`.gz` / gzip 流与 tar 归档（`.tar.gz` / `.tgz` /
 > `.tar`）可直接选入，不需要先手工解压；上游官方示例包（如 ALE 的
-> `examples/reconciliations.tgz`）也能整包选用。边界与实测见手册 05 章 5.7。
+> `examples/reconciliations.tgz`）也能整包选用。边界与实测见核心手册
+> [05 章 5.7](https://github.com/ZengZichao/MaxTiC-Next/blob/main/docs/manual/zh/05_io_formats.md)。
 
 ### 核心参数
 
@@ -108,6 +146,8 @@ main()
 | 随机树采样数 | 0 | 0 = 关闭 |
 
 ### 高级参数（标签页折叠）
+
+按界面标签顺序：
 
 - **上游适配器**：5 个上游工具与自动检测合并在同一页，由一个「上游工具适配器」
   下拉选择；下方**只展示当前所选工具真正会消费的参数**。
@@ -126,6 +166,8 @@ main()
   （以及可能检出 ARTra 的自动检测）下出现。选「无」时 `--ale-*` 等参数不会进入
   实时 CLI 预览，也不会写进保存的配置——它们没有消费方。
 - **剪裁**：目标类群根节点剪裁
+- **运行模式**：仅预检不运行（`--dry-run`）、是否生成交互式 HTML 报告、覆盖既有产物
+  （`--force`；产物前缀默认取约束文件名，同名产物已存在时运行前会弹窗确认）
 - **MCMC**：可逆 MH 采样器（初步实现，收敛诊断未经验证；样本不得当作后验使用）。
   **温度默认为 `auto`**（哨兵值 `0.0`，按实例的能量尺度即 `max(总权重,1)/100` 推导），
   与 CLI 一致；spin 框的范围就是 `auto` 这一档起步，并显示为
@@ -137,12 +179,13 @@ main()
 
 > 近优解收集容量（CLI `--near-optimal-top-k` / API `top_k`）**没有** GUI 控件：桌面端固定用
 > 默认值 50，即稳健性/敏感性摘要最多考察 50 个去重近优序。要放宽支持集请用 CLI 或 Python API
-> （手册 03 章 3.6b、08 章 8.1b）。
+> （核心手册 [03 章 3.6b](https://github.com/ZengZichao/MaxTiC-Next/blob/main/docs/manual/zh/03_cli_reference.md)、
+> [08 章 8.1b](https://github.com/ZengZichao/MaxTiC-Next/blob/main/docs/manual/zh/08_advanced_features.md)）。
 
-## 取消运行
+## 7. 取消运行
 
 「取消 ■」按钮与 **菜单 → 运行 → 取消** 都走 `_on_cancel` → `RunEngine.cancel()` →
-`gui/cancellation.py` 的 `StopToken`；令牌由 `cancellation_hook` 探测形参名后以
+`maxtic_studio/cancellation.py` 的 `StopToken`；令牌由 `cancellation_hook` 探测形参名后以
 **`api.rank(stop_check=token.should_stop)`** 注入，一路传到
 `Ranker.run` → `optimisation_locale`（局部搜索主循环体第一条语句）与
 `MCMCSampler.sample`（每次链步之间）。因此：
@@ -152,33 +195,34 @@ main()
 - 这与旧行为不同——过去按钮只是“等它跑完再丢弃结果”；
 - 若下层不再接受该形参，日志面板会显式提示“当前内核版本不接受取消回调，取消只能在阶段边界生效”，
   而不是假装能中断；
-- 唯一例外：一条还没产出任何样本就被取消的 MCMC 链会报错，而不是返回空统计（手册 08 章 8.9）。
+- 唯一例外：一条还没产出任何样本就被取消的 MCMC 链会报错，而不是返回空统计
+  （核心手册 [08 章 8.9](https://github.com/ZengZichao/MaxTiC-Next/blob/main/docs/manual/zh/08_advanced_features.md)）。
 
-## 配置管理
+## 8. 配置管理
 
 - **保存配置**（Ctrl+S）：将当前所有参数导出为 JSON 文件（含等效 CLI 命令）
 - **打开配置**（Ctrl+O）：从 JSON 文件恢复参数
 - 配置文件可分享给 CLI 用户复现实验
 
-## 语言切换
+## 9. 语言切换
 
 工具条右侧的 **「中文 / English」** 按钮即当前界面语言，点开可直接选择另一种；
-菜单 **设置 → 语言** 里有同一组选项。切换**立即生效**，无需重启：所有面板、
-标签页、按钮、占位符、菜单和图表标题都会即时重画，并自动重算控件尺寸
+菜单 **设置 → 语言** 与快捷键 `Ctrl+Shift+L` 是同一功能。切换**立即生效**，无需重启：
+所有面板、标签页、按钮、占位符、菜单和图表标题都会即时重画，并自动重算控件尺寸
 （英文文案更长，重算后依旧不会互相挤压）。
 
 语言偏好自动保存（QSettings），重启后保持。
 
-## 亮 / 暗主题切换
+## 10. 亮暗主题
 
 工具条右侧的 **「☀ 浅色 / ☾ 深色」** 按钮即当前主题，点开可切换；
-菜单 **设置 → 深色主题** 是同一个开关。两套主题共用一组设计令牌
+菜单 **设置 → 深色主题** 与快捷键 `Ctrl+Shift+D` 是同一个开关。两套主题共用一组设计令牌
 （`theme.py` 的 `LIGHT` / `DARK`），QPalette、QSS、表格斑马纹与 matplotlib
 图表配色全部同源，切换后图表立即按新令牌重绘。
 
 主题偏好同样存入 QSettings，重启后保持。
 
-## 快捷键
+## 11. 快捷键
 
 | 快捷键 | 功能 |
 |---|---|
@@ -189,36 +233,46 @@ main()
 | Ctrl+Shift+D | 在浅色 / 深色主题之间切换 |
 | Ctrl+Q | 退出 |
 
-## 打包分发
+## 12. 打包分发
 
 ### 预打包应用（随发布一同提供）
 
-正式发布包内含已冻结的 macOS 应用 **`release/MaxTiC-Next-Studio.app`**，
-无需安装 Python 环境即可双击运行（首次打开见下方 Gatekeeper 说明）。
+GitHub Releases 的每个版本附带 `MaxTiC-Next-Studio-<版本>-macos.zip`，解压得到
+`MaxTiC-Next-Studio.app`。该 `.app` 已冻结 Python 运行时与依赖，无需安装 Python 即可双击运行
+（未公证，首次打开见下方 Gatekeeper 说明）。这是目前**唯一**的官方二进制产物。
 
-### 自行打包
+### 自行打包（macOS）
 
-打包配置在 `packaging/maxtic_studio.spec`，一键脚本：
-
-```bash
-# macOS（产物：release/MaxTiC-Next-Studio.app）
-bash packaging/build_studio_app.sh
-```
-
-从同一软件包冻结桌面二进制：
+打包配置在 `packaging/maxtic_studio.spec`，一键脚本（会清空并重建 `build/` 与 `release/`）：
 
 ```bash
-# macOS / Linux / Windows
-pyinstaller packaging/maxtic_studio.spec --noconfirm
+pip install MaxTiC-Next && pip install -e ".[dev]"   # dev 额外依赖提供 PyInstaller
+bash packaging/build_studio_app.sh                   # 产物：release/MaxTiC-Next-Studio.app
 ```
+
+发布流水线 `.github/workflows/release.yml` 在推送 `v*` 标签时执行同一脚本，并把 `.app`
+压缩为 `MaxTiC-Next-Studio-<版本>-macos.zip` 发布到 GitHub Release。
+
+### 其他平台（Linux / Windows，未验证）
+
+```bash
+pyinstaller packaging/maxtic_studio.spec --noconfirm   # 默认产物：dist/MaxTiC-Next-Studio/
+```
+
+- PyInstaller 的 `BUNDLE` 目标只在 macOS 生效，在其他平台是空操作；因此该命令在 Linux / Windows
+  上产出的是**普通 onedir 目录**（`dist/MaxTiC-Next-Studio/`），不是 `.app` / 安装包。
+- 非 macOS 上通常没有 `iconutil`，图标脚本会退化为生成 1024 px PNG，spec 不会把它挂到产物上：
+  Linux / Windows 产物**没有自定义应用图标**（Windows 为 PyInstaller 默认 exe 图标）。
+- 该路径**不在 CI 覆盖范围内**，发布流水线也不产出对应成品；仅作为开发者自行冻结的便利路径。
 
 ### macOS 首次打开
 
 未公证的 `.app` 在 Gatekeeper 下首次打开会报“无法验证开发者”：
+
 - **方法一**：右键 → 打开 → 仍要打开
 - **方法二**：终端执行 `xattr -cr /path/to/MaxTiC-Next-Studio.app`
 
-## 应用图标
+## 13. 应用图标
 
 图标只有一份母版：`src/maxtic_studio/assets/maxtic-studio.svg` —— 一棵有根物种树、
 一条跨越分支的横向转移弧、一个被点亮的内部节点（即 MTC 排名的对象），
@@ -227,7 +281,8 @@ pyinstaller packaging/maxtic_studio.spec --noconfirm
 - **运行时**：`appicon.py` 定位该 SVG，交给 Qt 直接渲染为窗口图标与 macOS Dock 图块，
   源码运行、wheel 安装、`.app` 冻结三种形态都能找到它；
 - **打包**：`packaging/make_app_icon.py` 用同一份 SVG 现场光栅化出 `.icns`
-  （Qt SVG 渲染 + `iconutil`），再由 spec 传给 `BUNDLE(icon=...)`。
+  （Qt SVG 渲染 + macOS `iconutil`；无 `iconutil` 时退化为 1024 px PNG 预览），
+  spec 把生成的 `.icns` 原样放进 `Contents/Resources`，再用 `CFBundleIconFile` 指向它。
 
 所以改图标只需改 SVG：仓库里不维护手画的 png/icns，也不存在两处不同步。
 预览：`python packaging/make_app_icon.py --png /tmp/icon.png`。
@@ -236,7 +291,7 @@ pyinstaller packaging/maxtic_studio.spec --noconfirm
 > icns 重新编码一遍，实测丢掉 512/1024 两档，Retina 下的 Dock 图标就发虚了。现在改为
 > 把我们自己 `iconutil` 出来的 icns 原样放进 `Contents/Resources`，再写 `CFBundleIconFile`。
 
-## 技术架构
+## 14. 技术架构
 
 ```
 MaxTiC-Next Studio (PySide6 原生桌面端)
@@ -249,3 +304,12 @@ MaxTiC-Next Studio (PySide6 原生桌面端)
 - **无浏览器引擎**：不依赖 Chromium / WebView / Electron
 - **算法复用**：GUI 仅作入口与展示，不重写算法
 - **线程安全**：`api.rank` 在 QThread 中执行，stdout 流式推送至日志面板
+
+## 15. 相关文档
+
+- [README.zh.md](../README.zh.md) —— 项目概览、平台支持矩阵、安装与开发入口
+- [docs/README.md](README.md) —— 文档地图与编写约定
+- [CHANGELOG.md](../CHANGELOG.md) —— 版本历史
+- [CONTRIBUTING.md](../CONTRIBUTING.md) —— 开发环境、质量门禁与发布流程
+- [.github/SECURITY.md](../.github/SECURITY.md) —— 漏洞报告渠道与适用范围
+- [核心手册（MaxTiC-Next）](https://github.com/ZengZichao/MaxTiC-Next/blob/main/docs/manual/README.md) —— 参数语义、输入输出格式与进阶功能
