@@ -2,7 +2,7 @@
 
 > 🌐 Chinese version: [studio.md](studio.md) · Project home: [README.md](../README.md) · Documentation index: [README.md](README.md)
 >
-> Applies to: MaxTiC-Next Studio **0.2.1** (core dependency `MaxTiC-Next>=0.2.0`; release builds pin `v0.3.1`)
+> Applies to: MaxTiC-Next Studio **0.2.2** (core dependency `MaxTiC-Next>=0.2.0`; release builds pin `v0.3.1`)
 
 MaxTiC-Next Studio is the **native graphical desktop application** for MaxTiC
 (PySide6 / Qt 6). It calls the same core algorithm (`maxtic_next.api.rank`) as the
@@ -32,18 +32,22 @@ contains no algorithm code, while the core repo contains no GUI code.
 
 | Platform | From source (`pip`) | Prebuilt bundle | Automated checks |
 |---|---|---|---|
-| macOS | ✅ supported | ✅ `MaxTiC-Next-Studio-<version>-macos.zip` from GitHub Releases (un-notarized `.app`) | `.app` freeze smoke check on `macos-latest` |
-| Linux | ✅ supported | — (build it yourself with PyInstaller) | ✅ Ubuntu 22.04 / latest, Python 3.9–3.13, full GUI test suite |
-| Windows | ⚠️ expected to work from source (pure Python + Qt, no platform branches in `src/`) | — | not covered by CI |
+| macOS | ✅ supported | ✅ `MaxTiC-Next-Studio-<version>-macos.zip` (`.app`; ad-hoc signed, notarized only when Apple signing secrets are configured) | ✅ full GUI test suite on `macos-latest` (Python 3.12) + `.app` freeze & launch smoke |
+| Linux | ✅ supported | ✅ `MaxTiC-Next-Studio-<version>-linux-<arch>.tar.gz` (onedir) | ✅ full GUI test suite on Ubuntu 22.04 / latest (Python 3.9–3.13) + bundle freeze & launch smoke |
+| Windows | ✅ supported | ✅ `MaxTiC-Next-Studio-<version>-windows-<arch>.zip` (onedir, embedded multi-size `.ico`) | ✅ full GUI test suite on `windows-latest` (Python 3.12) + bundle freeze & launch smoke |
 
 - The runtime is platform-neutral: pure Python + PySide6 (Qt 6) + matplotlib; paths, settings,
   file dialogs, drag-and-drop and report opening all go through `os.path` / Qt APIs, and
-  `src/` contains no `sys.platform` / `os.name` branches.
-- As of v0.2.1, **official binary releases cover macOS only**; the one-shot build script and
-  the release workflow are macOS-specific.
-- Running from source on Linux / Windows is a supported path, but there are no official
-  bundles; see [section 12](#12-packaging-and-distribution) for caveats on manual PyInstaller
-  builds.
+  `src/` contains no `sys.platform` / `os.name` branches. Platform-specific code lives only
+  in `packaging/` (`.icns` / `.ico` icons and the notarization helper).
+- Since v0.2.2, official binary releases cover **macOS, Linux and Windows**, and CI
+  freeze-smoke-builds the bundle on all three platforms. None of the bundles carries a
+  commercial code-signing certificate; macOS ad-hoc signing is not notarization (the release
+  workflow adds Developer ID signing and notarization automatically once the repository
+  Apple secrets are configured; see [section 12](#12-packaging-and-distribution)).
+- Linux bundles need a standard desktop graphics stack and system CJK fonts (for example
+  `fonts-noto-cjk`); Qt does not bundle fonts. See
+  [section 12](#12-packaging-and-distribution) for details.
 
 ## 2. Installation
 
@@ -61,7 +65,7 @@ Step 1 can be omitted: `pyproject.toml` declares `MaxTiC-Next>=0.2.0`, which pip
 PyPI automatically. Studio itself is not on PyPI yet and is installed from the repository URL.
 Working from a local clone instead: `pip install -e /path/to/MaxTiC-Next` (or
 `pip install MaxTiC-Next`), then `pip install -e .` at the Studio repository root.
-**Python ≥ 3.9** is required (CI covers 3.9–3.13).
+**Python ≥ 3.9** is required (CI covers 3.9–3.13 on Linux and 3.12 on Windows / macOS).
 
 After installation you get one command:
 
@@ -266,40 +270,57 @@ The theme preference is saved in QSettings and restored on the next launch.
 
 ## 12. Packaging and distribution
 
-### Prebuilt application (shipped with releases)
+### Prebuilt applications (shipped with releases)
 
-Each GitHub Release attaches `MaxTiC-Next-Studio-<version>-macos.zip`; unzip it to obtain
-`MaxTiC-Next-Studio.app`. The `.app` freezes the Python runtime and dependencies, so it runs
-by double-clicking without installing Python (it is not notarized; see the Gatekeeper notes
-below for the first launch). This is currently the **only** official binary artefact.
+Each GitHub Release attaches frozen bundles for all three platforms (the Python runtime and
+dependencies are embedded, so no Python installation is needed):
 
-### Building the package yourself (macOS)
+| Platform | Asset | After extraction | Notes |
+|---|---|---|---|
+| macOS | `MaxTiC-Next-Studio-<version>-macos.zip` | `MaxTiC-Next-Studio.app` | Double-click to run; see the Gatekeeper notes below if not notarized |
+| Linux | `MaxTiC-Next-Studio-<version>-linux-<arch>.tar.gz` | `MaxTiC-Next-Studio/` (executable `MaxTiC-Next-Studio` inside) | Executable bit preserved; needs a desktop graphics stack |
+| Windows | `MaxTiC-Next-Studio-<version>-windows-<arch>.zip` | `MaxTiC-Next-Studio/` (`MaxTiC-Next-Studio.exe` inside) | Executable embeds a multi-size `.ico`; unsigned, SmartScreen may warn |
 
-The packaging configuration lives in `packaging/maxtic_studio.spec`; the one-shot script
-(which clears and rebuilds `build/` and `release/`):
+- **Linux runtime requirements**: X11 or Wayland desktop, GL/EGL, libxkbcommon, fontconfig,
+  D-Bus and the other usual desktop libraries (matching the CI packages `libgl1 libegl1
+  libxkbcommon0 libdbus-1-3 libfontconfig1`). The Chinese UI needs system CJK fonts (for
+  example `fonts-noto-cjk` / `noto-fonts-cjk`, `fonts-wqy-microhei`); Qt does not bundle
+  fonts, so Chinese renders as boxes without one. The monospace log / CLI preview falls back
+  through JetBrains Mono, Cascadia Code, Menlo, Consolas, SF Mono, DejaVu Sans Mono,
+  Liberation Mono and Noto Sans Mono.
+- **macOS**: built on `macos-latest`; by default the `.app` is only ad-hoc signed and not
+  notarized. Once the repository secrets listed under "Signing and notarization" below are
+  configured, the release workflow signs and notarizes it automatically.
+- **Windows**: built on `windows-latest` (x64) without a commercial code-signing
+  certificate, so the first launch may show a SmartScreen prompt ("More info → Run anyway").
+
+### Building the bundle yourself (macOS / Linux / Windows)
+
+The packaging configuration lives in `packaging/maxtic_studio.spec`; the cross-platform
+one-shot script (which clears and rebuilds `build/` and `release/`):
 
 ```bash
 pip install MaxTiC-Next && pip install -e ".[dev]"   # dev extra provides PyInstaller
-bash packaging/build_studio_app.sh                   # artefact: release/MaxTiC-Next-Studio.app
+python packaging/build_studio_bundle.py              # stages the artefact in release/
+python packaging/check_bundle.py --launch            # layout check + frozen-app launch smoke
 ```
 
-On a `v*` tag, `.github/workflows/release.yml` runs the same script and publishes the zipped
-`.app` as `MaxTiC-Next-Studio-<version>-macos.zip` on the GitHub Release.
+| Platform | Output under `release/` | Asset produced by the release workflow |
+|---|---|---|
+| macOS | `MaxTiC-Next-Studio.app` | `MaxTiC-Next-Studio-<version>-macos.zip` |
+| Linux | `MaxTiC-Next-Studio/MaxTiC-Next-Studio` | `MaxTiC-Next-Studio-<version>-linux-<arch>.tar.gz` |
+| Windows | `MaxTiC-Next-Studio/MaxTiC-Next-Studio.exe` | `MaxTiC-Next-Studio-<version>-windows-<arch>.zip` |
 
-### Other platforms (Linux / Windows, not verified)
-
-```bash
-pyinstaller packaging/maxtic_studio.spec --noconfirm   # default output: dist/MaxTiC-Next-Studio/
-```
-
-- PyInstaller's `BUNDLE` target only has an effect on macOS and is a no-op elsewhere, so on
-  Linux / Windows this command produces a **plain onedir directory**
-  (`dist/MaxTiC-Next-Studio/`), not a `.app` or an installer.
-- Non-macOS machines normally have no `iconutil`; the icon script then falls back to a
-  1024 px PNG that the spec does not attach to the bundle, so Linux / Windows outputs have
-  **no custom application icon** (Windows gets PyInstaller's default exe icon).
-- This path is **not covered by CI** and no release artefact is produced from it; it is only
-  a developer convenience for freezing the app locally.
+- The historical macOS wrapper `bash packaging/build_studio_app.sh` still works; it only
+  delegates to `build_studio_bundle.py`.
+- Generating the Windows `.ico` needs Pillow (usually pulled in by matplotlib; otherwise
+  `pip install pillow`).
+- On a `v*` tag, `.github/workflows/release.yml` first checks `CITATION.cff`, then runs the
+  same build script plus `check_bundle.py --launch` on each of the three platforms, archives
+  the artefacts as listed above and publishes them together on the GitHub Release.
+- Artefacts are PyInstaller onedir directories (dependencies under `_internal/`, demo data
+  and the icon master bundled inside); there are no OS installers (dmg / msi / deb /
+  AppImage).
 
 ### First launch on macOS
 
@@ -309,6 +330,26 @@ the developer":
 - **Method 1**: right-click → Open → Open anyway
 - **Method 2**: run `xattr -cr /path/to/MaxTiC-Next-Studio.app` in a terminal
 
+### Signing and notarization (optional, macOS)
+
+`packaging/notarize_macos.sh` applies Developer ID signing (hardened runtime), submits the
+bundle through `xcrun notarytool submit --wait` and staples the ticket with
+`xcrun stapler staple`. The release workflow invokes it automatically only when the
+following repository secrets are configured (it is skipped when `MACOS_CERTIFICATE` is
+empty):
+
+| Secret | Contents |
+|---|---|
+| `MACOS_CERTIFICATE` | base64-encoded Developer ID Application `.p12` certificate |
+| `MACOS_CERTIFICATE_PASSWORD` | `.p12` password |
+| `MACOS_KEYCHAIN_PASSWORD` | temporary CI keychain password (chosen by you) |
+| `MACOS_SIGN_IDENTITY` | certificate Common Name (e.g. `Developer ID Application: Name (TEAMID)`) |
+| `APPLE_ID` | Apple ID e-mail |
+| `APPLE_TEAM_ID` | Apple Developer Team ID |
+| `APPLE_APP_PASSWORD` | app-specific password |
+
+Without the secrets the artefacts are still published, but remain un-notarized.
+
 ## 13. Application icon
 
 There is exactly one icon master: `src/maxtic_studio/assets/maxtic-studio.svg` — a rooted
@@ -317,20 +358,27 @@ thing MTC ranks), coloured from the brand tokens in `theme.py`.
 
 - **At runtime**: `appicon.py` locates the SVG and Qt renders it directly as the window
   icon and the macOS Dock tile; it resolves from a source checkout, an installed wheel and
-  a frozen `.app` alike.
-- **When packaging**: `packaging/make_app_icon.py` rasterises the same SVG into an `.icns`
+  a frozen bundle alike.
+- **macOS packaging**: `packaging/make_app_icon.py` rasterises the same SVG into an `.icns`
   (Qt SVG rendering + macOS `iconutil`; without `iconutil` it falls back to a 1024 px PNG
   preview). The spec copies the `.icns` verbatim into `Contents/Resources` and points
   `CFBundleIconFile` at it.
+- **Windows packaging**: the same module's `build_ico()` renders the SVG at 256 px and uses
+  Pillow to pack 16/24/32/48/64/128/256 px variants into one `.ico`, which the spec embeds
+  through `EXE(icon=...)`.
+- **Linux**: the window icon still comes from the bundled SVG (there is no single-file
+  executable icon convention).
 
-Changing the icon therefore means editing the SVG only: no hand-drawn png/icns is kept in
-the repository, and the two cannot drift apart.
-Preview: `python packaging/make_app_icon.py --png /tmp/icon.png`.
+Changing the icon therefore means editing the SVG only: no hand-drawn png/icns/ico is kept
+in the repository, and they cannot drift apart.
+Preview: `python packaging/make_app_icon.py --png /tmp/icon.png` (`--icns` / `--ico` export
+the packaging icons).
 
-> One trap worth recording: do **not** hand the icns to `BUNDLE(icon=...)`. PyInstaller
-> re-encodes whatever you pass it and, measured here, silently drops the 512/1024 variants,
-> which makes the Dock icon soft on Retina. The spec instead drops our own `iconutil` output
-> verbatim into `Contents/Resources` and points `CFBundleIconFile` at it.
+> One trap worth recording: on macOS do **not** hand the icns to `BUNDLE(icon=...)`.
+> PyInstaller re-encodes whatever you pass it and, measured here, silently drops the
+> 512/1024 variants, which makes the Dock icon soft on Retina. The spec instead drops our
+> own `iconutil` output verbatim into `Contents/Resources` and points `CFBundleIconFile`
+> at it.
 
 ## 14. Technical architecture
 

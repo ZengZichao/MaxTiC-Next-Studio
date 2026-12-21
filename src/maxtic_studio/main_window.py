@@ -287,6 +287,7 @@ class MainWindow(QMainWindow):
 
         # 把 QSS 的绘制高度同步写成布局最小高度，避免"画得比预留的高"而重叠
         M.enforce_metrics(self)
+        self._sync_minimum_width()
 
         # 参数变更 → CLI 即时预览
         self.input_panel.data_changed.connect(self._update_cli_preview)
@@ -951,7 +952,20 @@ class MainWindow(QMainWindow):
         self.action_start.setEnabled(not running)
         # 文案长度随语言变化，重新量一次最小高度，避免换语言后又挤上
         M.enforce_metrics(self)
+        self._sync_minimum_width()
         self._update_cli_preview()
+
+    def _sync_minimum_width(self):
+        """让窗口最小宽度跟随当前字体与语言下的布局最小宽度。
+
+        字体宽度因平台而异（Windows 的 Segoe UI 明显偏宽），英文文案也更长；
+        若窗口仍被拖窄，Qt 会把超出可用宽度的控件压到重叠。把布局的最小需求
+        明确设为窗口最小宽度后，空间不足时窗口拒绝缩窄，而不是裁字/压字。
+        """
+        central = self.centralWidget()
+        if central is None:
+            return
+        self.setMinimumWidth(central.minimumSizeHint().width())
 
     # ------------------------------------------------------------------
     # 亮 / 暗主题切换

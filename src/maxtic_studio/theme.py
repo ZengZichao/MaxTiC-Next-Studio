@@ -446,9 +446,12 @@ def apply_theme(app, dark: bool) -> None:
     # sizeHint，会让按钮/标签按小字号量宽、按大字号画字，文字被裁掉。
     ui_font = app.font()
     ui_font.setPointSize(M.FONT_BASE_PT)
-    # 只钉字号，不覆盖字体族：macOS 系统字体（San Francisco）负责拉丁字形，
-    # 中文由 Qt 的逐字回退落到 PingFang SC。把 PingFang SC 放在最前面会让
-    # 英文界面也用它那套拉丁字形（"R" 的斜笔被削平），观感明显变差。
+    # 只钉字号，不覆盖字体族：各平台系统字体负责拉丁字形（macOS San Francisco、
+    # Windows Segoe UI、Linux 发行版默认无衬线字体），中文由 Qt 的逐字回退落到
+    # 系统已装的 CJK 字体（macOS PingFang SC、Windows Microsoft YaHei、Linux 常见
+    # 的 Noto Sans CJK SC / WenQuanYi）。把 PingFang SC 放在最前面会让英文界面
+    # 也用它那套拉丁字形（"R" 的斜笔被削平），观感明显变差。Linux 上若未安装任何
+    # CJK 字体，Qt 不会自带字体，需自行安装（如 fonts-noto-cjk）。
     app.setFont(ui_font)
     # 存储当前主题标记，供子模块读取
     app.setProperty("maxTic-dark", dark)

@@ -56,19 +56,40 @@ def test_qicon_renders_non_empty_pixmap_at_small_size():
 
 
 def test_packaging_declares_icon_sources():
-    """spec 必须自己放 icns 并指 CFBundleIconFile。
+    """三个平台各自接入从 SVG 母版派生的图标。
 
-    不能用 BUNDLE(icon=...)：PyInstaller 会把传入的 icns 重新编码，
-    实测丢掉 512/1024 两档，Retina 下的 Dock 图标就发虚了。
+    macOS：.icns 放进 Resources 并指 CFBundleIconFile（不能用 BUNDLE(icon=...)：
+    PyInstaller 会把传入的 icns 重新编码，实测丢掉 512/1024 两档，Retina 下的
+    Dock 图标就发虚了）。Windows：多尺寸 .ico 交给 EXE(icon=...)。
     """
     spec = (ROOT / "packaging" / "maxtic_studio.spec").read_text(encoding="utf-8")
     assert "make_app_icon" in spec
+    assert "build_icns" in spec and "build_ico" in spec
     assert "CFBundleIconFile" in spec, "icns 放进去了但没人指向它"
-    assert "icon=None" in spec, "仍在用 BUNDLE(icon=)，会被 PyInstaller 重编码"
+    assert "BUNDLE(" in spec
+    assert "icon=ICO_PATH" in spec, "Windows 的多尺寸 .ico 没有交给 EXE(icon=...)"
     assert 'datas.append((_icon_built, "."))' in spec
-    assert '"assets"' in spec, "SVG 母版没有随 .app 一起打包"
+    assert '"assets"' in spec, "SVG 母版没有随包一起打包"
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert "assets/*.svg" in pyproject, "wheel 里不会带上图标母版"
+
+
+def test_ico_is_generated_from_the_svg_master(tmp_path):
+    """Windows .ico 也由同一份 SVG 现算，且必须包含多档尺寸。"""
+    pytest.importorskip("PIL", reason="Pillow 未安装（matplotlib 通常已带入）")
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "make_app_icon", ROOT / "packaging" / "make_app_icon.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    out = mod.build_ico(str(tmp_path / "studio.ico"))
+    data = Path(out).read_bytes()
+    assert out.endswith(".ico") and len(data) > 0
+    assert data[:4] == b"\x00\x00\x01\x00", "不是合法的 ICO 文件头"
+    entries = int.from_bytes(data[4:6], "little")
+    assert entries >= 5, f".ico 只含 {entries} 个尺寸"
 
 
 def test_icns_is_generated_from_the_svg_master(tmp_path):

@@ -211,3 +211,18 @@ def test_preferences_round_trip(qapp):
     finally:
         win.close()
         win.deleteLater()
+
+
+def test_enforce_metrics_reserves_button_text_width(qapp):
+    """Windows 等字体更宽的平台上，窄容器不得把按钮压到文字宽度以下。"""
+    from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
+
+    from maxtic_studio import metrics as M
+
+    host = QWidget()
+    layout = QHBoxLayout(host)
+    btn = QPushButton("Reset Defaults")
+    layout.addWidget(btn)
+    host.resize(20, 40)
+    M.enforce_metrics(host)
+    assert btn.minimumWidth() >= btn.fontMetrics().horizontalAdvance(btn.text()) + 2

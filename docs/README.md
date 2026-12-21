@@ -39,7 +39,7 @@ community-governance documents.
 | 界面文案与快捷键 / UI labels & shortcuts | `src/maxtic_studio/i18n.py`、`src/maxtic_studio/main_window.py` |
 | 参数语义与默认值 / Parameter semantics | 核心仓库手册（`MaxTiC-Next` `docs/manual/`）与 `pyproject.toml` 中的核心依赖下限 |
 | 平台矩阵与 CI / Platform matrix & CI | `.github/workflows/ci.yml`、`.github/workflows/release.yml` |
-| 打包行为与产物 / Packaging | `packaging/maxtic_studio.spec`、`packaging/build_studio_app.sh` |
+| 打包行为与产物 / Packaging | `packaging/maxtic_studio.spec`、`packaging/build_studio_bundle.py`、`packaging/check_bundle.py`、`packaging/make_app_icon.py`、`packaging/notarize_macos.sh` |
 
 文档与代码冲突时，以事实来源为准并在同一次改动中修正文档；不要在本目录另写一份会漂移的
 "参数大全"。
@@ -58,8 +58,8 @@ not duplicate parameter tables here.
 
 ### 4. 事实性表述 / Factual claims
 
-- 平台支持与打包说明只写经过验证的事实；未在 CI 或实机验证的路径（如 Linux / Windows 的
-  PyInstaller 冻结）必须标注“未验证 / not verified”，不得写成官方成品。
+- 平台支持与打包说明只写经过验证的事实；未在 CI 或实机验证的路径必须标注
+  “未验证 / not verified”，不得写成官方成品。
 - 引用核心手册的章节时给出可点击的 GitHub 链接，并写明章节号。
 - State only verified platform/packaging facts; mark unverified paths explicitly and never
   present them as official artefacts. Link core-manual chapters with their chapter numbers.

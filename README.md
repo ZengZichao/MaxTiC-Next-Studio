@@ -41,19 +41,23 @@ other's code.
 
 | Platform | From source (`pip`) | Prebuilt bundle | Automated checks |
 |---|---|---|---|
-| macOS | ✅ supported | ✅ `MaxTiC-Next-Studio-<version>-macos.zip` from GitHub Releases (un-notarized `.app`) | `.app` freeze smoke check on `macos-latest` |
-| Linux | ✅ supported | — (build it yourself with PyInstaller) | ✅ full GUI test suite on Ubuntu 22.04 / latest, Python 3.9–3.13 |
-| Windows | ⚠️ expected to work from source (pure Python + Qt, no platform branches in `src/`) | — | not covered by CI |
+| macOS | ✅ supported | ✅ `MaxTiC-Next-Studio-<version>-macos.zip` (`.app`; ad-hoc signed, notarized only when Apple signing secrets are configured) | ✅ full GUI test suite on `macos-latest` (Python 3.12) + `.app` freeze & launch smoke |
+| Linux | ✅ supported | ✅ `MaxTiC-Next-Studio-<version>-linux-<arch>.tar.gz` (onedir) | ✅ full GUI test suite on Ubuntu 22.04 / latest (Python 3.9–3.13) + bundle freeze & launch smoke |
+| Windows | ✅ supported | ✅ `MaxTiC-Next-Studio-<version>-windows-<arch>.zip` (onedir, embedded multi-size `.ico`) | ✅ full GUI test suite on `windows-latest` (Python 3.12) + bundle freeze & launch smoke |
 
 - The runtime code is platform-neutral: pure Python, PySide6 (Qt 6) and matplotlib; paths,
-  settings, file dialogs, drag-and-drop and report opening all go through `os.path` / Qt APIs.
-- Official binary releases are **macOS only** as of v0.2.1 (see
-  [Releases](https://github.com/ZengZichao/MaxTiC-Next-Studio/releases)):
-  `packaging/maxtic_studio.spec`, `packaging/build_studio_app.sh` and `release.yml` target
-  the macOS `.app` bundle. Linux and Windows have no official artifacts.
-- On Linux / Windows `pyinstaller packaging/maxtic_studio.spec --noconfirm` produces a plain
-  PyInstaller onedir directory without a custom application icon; that path is not verified
-  in CI. Details: [docs/studio.en.md](docs/studio.en.md#12-packaging-and-distribution).
+  settings, file dialogs, drag-and-drop and report opening all go through `os.path` / Qt APIs,
+  and `src/` contains no platform branches. Platform-specific code lives only in `packaging/`
+  (`.icns` on macOS, `.ico` on Windows).
+- Since v0.2.2, [Releases](https://github.com/ZengZichao/MaxTiC-Next-Studio/releases) publish
+  frozen bundles for all three platforms, and CI freeze-smoke-builds each of them. None of the
+  bundles is code-signed by a commercial certificate; macOS ad-hoc signing is not notarization
+  (the release workflow adds Developer ID signing + notarization automatically once the
+  documented Apple secrets are configured).
+- Linux bundles need a standard desktop graphics stack (X11/Wayland, GL/EGL, xkbcommon,
+  fontconfig, D-Bus) and system CJK fonts for the Chinese UI (for example `fonts-noto-cjk`);
+  Qt does not bundle fonts. Details and first-launch notes:
+  [docs/studio.en.md](docs/studio.en.md#12-packaging-and-distribution).
 
 ## Install
 
@@ -127,22 +131,26 @@ values, never structure).
 
 ## Building the desktop app
 
-**macOS** (official artifact path):
+One script builds the current platform's bundle and clears/rebuilds `build/` and `release/`:
 
 ```bash
 pip install MaxTiC-Next && pip install -e ".[dev]"   # dev extra provides PyInstaller
-bash packaging/build_studio_app.sh                   # -> release/MaxTiC-Next-Studio.app
+python packaging/build_studio_bundle.py
+python packaging/check_bundle.py --launch            # layout + offscreen launch smoke
 ```
 
-GitHub Releases attach `MaxTiC-Next-Studio-<version>-macos.zip` (unzip to obtain
-`MaxTiC-Next-Studio.app`). An un-notarized `.app` is blocked by Gatekeeper on first launch:
-right-click → Open, or `xattr -cr release/MaxTiC-Next-Studio.app`.
+| Platform | Output under `release/` | Release asset |
+|---|---|---|
+| macOS | `MaxTiC-Next-Studio.app` | `MaxTiC-Next-Studio-<version>-macos.zip` |
+| Linux | `MaxTiC-Next-Studio/MaxTiC-Next-Studio` (onedir) | `MaxTiC-Next-Studio-<version>-linux-<arch>.tar.gz` |
+| Windows | `MaxTiC-Next-Studio/MaxTiC-Next-Studio.exe` (onedir, multi-size `.ico`) | `MaxTiC-Next-Studio-<version>-windows-<arch>.zip` |
 
-**Linux / Windows** (no official bundle; not verified in CI): the documented fallback is
-`pyinstaller packaging/maxtic_studio.spec --noconfirm`. The macOS `BUNDLE` step is a no-op
-there, so it yields a plain onedir directory (`dist/MaxTiC-Next-Studio/`) without a custom
-application icon. See
-[docs/studio.en.md](docs/studio.en.md#12-packaging-and-distribution) for the caveats.
+Icons are rendered from the single SVG master: `.icns` via `iconutil` on macOS, `.ico` via
+Pillow on Windows (matplotlib already depends on Pillow). On macOS the historical wrapper
+`bash packaging/build_studio_app.sh` delegates to the same Python script. An un-notarized
+`.app` is blocked by Gatekeeper on first launch (right-click → Open, or
+`xattr -cr release/MaxTiC-Next-Studio.app`); unsigned Windows executables may trigger
+SmartScreen. Details: [docs/studio.en.md](docs/studio.en.md#12-packaging-and-distribution).
 
 ## Development and tests
 
@@ -154,9 +162,10 @@ ruff format --check src tests packaging
 mypy
 ```
 
-CI runs the test matrix on Ubuntu 22.04 / latest across Python 3.9–3.13, runs the
-lint-and-types job, and smoke-checks the macOS `.app` freeze on `macos-latest`.
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development conventions and the release process.
+CI runs the GUI test suite on Ubuntu 22.04 / latest (Python 3.9–3.13), `windows-latest`
+and `macos-latest` (Python 3.12), runs the lint-and-types job, and freeze-smoke-builds the
+desktop bundle on all three platforms. See [CONTRIBUTING.md](CONTRIBUTING.md) for development
+conventions and the release process.
 
 ## Repository layout
 
@@ -175,8 +184,8 @@ src/maxtic_studio/
 ├── results_view.py    ranking table model
 ├── widgets/           input / advanced / results / log panels
 └── assets/            maxtic-studio.svg — the single icon master
-packaging/             PyInstaller spec, macOS build script, SVG→.icns/.png icon generator
-examples/              demo data (bundled into the .app)
+packaging/             PyInstaller spec, cross-platform build/check scripts, SVG→.icns/.ico icon generator, macOS notarization helper
+examples/              demo data (bundled into the frozen app)
 docs/                  user guide (zh / en) and documentation index
 tests/                 GUI smoke, no-overlap layout, adapter visibility matrix, icon/doc checks
 .github/               CI/release workflows, security policy, CODEOWNERS
