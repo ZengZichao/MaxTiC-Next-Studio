@@ -36,6 +36,11 @@ GROUP_SPACING = 10  # 分组框之间
 FORM_SPACING = 8  # 表单行距
 FIELD_SPACING = 8  # 同一行内控件间距
 
+# 与 theme.py 中 QPushButton `padding: 4px 14px`（外加 1px 边框 ×2）保持一致；
+# 用于在布局空间不足时兜底按钮最小宽度，避免 Windows 等字体更宽的平台上文字被裁。
+BUTTON_H_PAD = 14
+BUTTON_BORDER = 2
+
 # ---- 面板自然高度 ----
 CONSTRAINT_LIST_H = 84  # 约束文件列表默认可见高度
 CLI_PREVIEW_H = 76  # CLI 实时预览高度
@@ -92,8 +97,10 @@ def enforce_metrics(root: QWidget) -> QWidget:
     必须在 UI 全部构建完成、且 QSS 已应用之后调用；否则新建的控件不受约束。
     切换语言后需再调一次：文案变了，控件的最小高度也要跟着重算。
 
-    刻意**不设最小宽度**：QSS 的 padding 会进入 sizeHint，控件自身的
-    sizeHint 已经够宽，再抬宽度只会让窄窗口更容易排不下。
+    输入类控件刻意**不设最小宽度**：QSS 的 padding 会进入 sizeHint，再抬宽度只会让窄
+    窗口更容易排不下。按钮例外：字体度量因平台而异（Windows 的 Segoe UI 明显偏宽），
+    布局在窄窗口下会把按钮压到 sizeHint 以下并裁掉文字，所以按当前字体与文本算出
+    不可再压的最小宽度（字号切换后重算，变短时也能收回）。
     """
     from PySide6.QtWidgets import QLabel
 
@@ -104,6 +111,14 @@ def enforce_metrics(root: QWidget) -> QWidget:
         elif isinstance(w, QPushButton):
             # 所有按钮同一高度、同一字号：不再有 44px 主按钮 / 28px 小按钮的分层
             _min_height(w, BUTTON_H)
+            if w.text():
+                w.ensurePolished()
+                # 先归零再量自然宽度：避免上一轮（更长的语言）的 minWidth 被 sizeHint 计入
+                w.setMinimumWidth(0)
+                text_w = (
+                    w.fontMetrics().horizontalAdvance(w.text()) + 2 * BUTTON_H_PAD + BUTTON_BORDER
+                )
+                w.setMinimumWidth(max(w.sizeHint().width(), text_w))
         elif isinstance(w, QLabel):
             if name == "metricValue":
                 w.setFont(font(FONT_METRIC_VALUE_PT, bold=True))

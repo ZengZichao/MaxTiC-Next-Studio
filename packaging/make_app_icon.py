@@ -54,12 +54,12 @@ def render(png_path: str, size: int = 512, svg_path: str = SVG) -> None:
     _qt_offscreen_app()
     icon = QIcon(svg_path)
     if icon.isNull():
-        raise SystemExit(f"Qt 无法加载 SVG 图标：{svg_path}（检查 PySide6 的 QtSvg 模块）")
+        raise SystemExit(f"Qt could not load SVG icon: {svg_path} (check PySide6 QtSvg)")
     pixmap: QPixmap = icon.pixmap(size, size)
     if pixmap.isNull():
-        raise SystemExit(f"SVG 渲染失败：{svg_path} @ {size}px")
+        raise SystemExit(f"SVG rendering failed: {svg_path} @ {size}px")
     if not pixmap.save(png_path):
-        raise SystemExit(f"PNG 写入失败：{png_path}")
+        raise SystemExit(f"failed to write PNG: {png_path}")
 
 
 def build_icns(icns_path: str, svg_path: str = SVG) -> str:
@@ -68,7 +68,7 @@ def build_icns(icns_path: str, svg_path: str = SVG) -> str:
     if not iconutil:
         fallback = os.path.splitext(icns_path)[0] + ".png"
         render(fallback, 1024, svg_path)
-        print(f"未找到 iconutil，已退化为 PNG：{fallback}")
+        print(f"iconutil not found; falling back to PNG: {fallback}")
         return fallback
 
     workdir = tempfile.mkdtemp(prefix="maxtic-iconset-")
@@ -90,7 +90,7 @@ def build_ico(ico_path: str, svg_path: str = SVG) -> str:
     try:
         from PIL import Image
     except ImportError as exc:  # matplotlib 通常已带 Pillow；缺失时给出可操作提示
-        raise SystemExit("生成 .ico 需要 Pillow：pip install pillow") from exc
+        raise SystemExit("generating .ico needs Pillow: pip install pillow") from exc
 
     os.makedirs(os.path.dirname(os.path.abspath(ico_path)), exist_ok=True)
     workdir = tempfile.mkdtemp(prefix="maxtic-ico-")
@@ -114,13 +114,13 @@ def main() -> int:
     a = ap.parse_args()
     if a.png:
         render(a.png, a.size, a.svg)
-        print(f"已生成 {a.png}")
+        print(f"created {a.png}")
     if a.icns:
-        print(f"已生成 {build_icns(a.icns, a.svg)}")
+        print(f"created {build_icns(a.icns, a.svg)}")
     if a.ico:
-        print(f"已生成 {build_ico(a.ico, a.svg)}")
+        print(f"created {build_ico(a.ico, a.svg)}")
     if not (a.png or a.icns or a.ico):
-        ap.error("需要 --png、--icns 或 --ico")
+        ap.error("one of --png, --icns or --ico is required")
     return 0
 
 

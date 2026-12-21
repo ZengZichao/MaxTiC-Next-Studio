@@ -68,17 +68,17 @@ def main() -> int:
     if sys.platform == "darwin":
         src = dist / "MaxTiC-Next-Studio.app"
         if not src.is_dir():
-            raise SystemExit(f"未找到预期的 .app 产物：{src}")
+            raise SystemExit(f"expected .app not found: {src}")
         shutil.move(str(src), str(out_dir / src.name))
-        print(f"已生成：release/{src.name}")
-        print("首次打开若被 Gatekeeper 拦截：xattr -cr release/MaxTiC-Next-Studio.app")
+        print(f"[build] created release/{src.name}")
+        print("[build] if Gatekeeper blocks first launch: xattr -cr release/MaxTiC-Next-Studio.app")
     else:
         src = dist / "MaxTiC-Next-Studio"
         if not src.is_dir():
-            raise SystemExit(f"未找到预期的 onedir 产物：{src}")
+            raise SystemExit(f"expected onedir directory not found: {src}")
         shutil.move(str(src), str(out_dir / src.name))
         exe = "MaxTiC-Next-Studio.exe" if sys.platform.startswith("win") else "MaxTiC-Next-Studio"
-        print(f"已生成：release/MaxTiC-Next-Studio/{exe}")
+        print(f"[build] created release/MaxTiC-Next-Studio/{exe}")
     return 0
 
 

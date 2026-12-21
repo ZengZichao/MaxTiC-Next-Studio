@@ -33,38 +33,38 @@ def _check_macos() -> Path:
     app = RELEASE / "MaxTiC-Next-Studio.app"
     exe = app / "Contents" / "MacOS" / "MaxTiC-Next-Studio"
     if not exe.is_file():
-        _fail(f"缺少 macOS 可执行文件：{exe}")
+        _fail(f"missing macOS executable: {exe}")
     resources = app / "Contents" / "Resources"
     for rel in ("examples/minitree.tree", "assets/maxtic-studio.svg", "maxtic-studio.icns"):
         if not (resources / rel).is_file():
-            _fail(f"缺少内置资源：{resources / rel}")
+            _fail(f"missing bundled resource: {resources / rel}")
     return exe
 
 
 def _check_onedir() -> Path:
     bundle = RELEASE / "MaxTiC-Next-Studio"
     if not bundle.is_dir():
-        _fail(f"缺少产物目录：{bundle}")
+        _fail(f"missing bundle directory: {bundle}")
     is_win = sys.platform.startswith("win")
     exe = bundle / ("MaxTiC-Next-Studio.exe" if is_win else "MaxTiC-Next-Studio")
     if not exe.is_file():
-        _fail(f"缺少可执行文件：{exe}")
+        _fail(f"missing executable: {exe}")
 
     svg_ok = any(
         p.is_file() and p.parent.name == "assets" for p in bundle.rglob("maxtic-studio.svg")
     )
     if not svg_ok:
-        _fail("产物中找不到内置的 assets/maxtic-studio.svg")
+        _fail("bundled assets/maxtic-studio.svg not found in the bundle")
     demo_ok = any(
         p.is_file() and p.parent.name == "examples" for p in bundle.rglob("minitree.tree")
     )
     if not demo_ok:
-        _fail("产物中找不到内置的 examples/minitree.tree")
+        _fail("bundled examples/minitree.tree not found in the bundle")
 
     if is_win:
         ico = ROOT / "build" / "maxtic-studio.ico"
         if not ico.is_file() or ico.read_bytes()[:4] != b"\x00\x00\x01\x00":
-            _fail(f"Windows 构建没有生成有效的 .ico：{ico}")
+            _fail(f"Windows build did not produce a valid .ico: {ico}")
     return exe
 
 
@@ -94,10 +94,10 @@ def _launch_smoke(exe: Path, seconds: float) -> None:
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait(timeout=10)
-        print(f"[check_bundle] 冻结产物启动后存活 {seconds:.0f}s（offscreen），冒烟通过")
+        print(f"[check_bundle] frozen app stayed alive for {seconds:.0f}s (offscreen); smoke OK")
         return
     out = (proc.stdout.read() if proc.stdout else "") or ""
-    _fail(f"冻结产物在 {seconds:.0f}s 内提前退出（returncode={rc}）：\n{out[-2000:]}")
+    _fail(f"frozen app exited early within {seconds:.0f}s (returncode={rc}):\n{out[-2000:]}")
 
 
 def main() -> int:
@@ -107,10 +107,10 @@ def main() -> int:
     args = ap.parse_args()
 
     if not RELEASE.is_dir():
-        _fail(f"缺少 release/ 目录：{RELEASE}（先运行 packaging/build_studio_bundle.py）")
+        _fail(f"missing release/ directory: {RELEASE} (run packaging/build_studio_bundle.py first)")
 
     exe = _check_macos() if sys.platform == "darwin" else _check_onedir()
-    print(f"[check_bundle] 目录结构检查通过：{exe}")
+    print(f"[check_bundle] layout check passed: {exe}")
     if args.launch:
         _launch_smoke(exe, args.launch_seconds)
     return 0

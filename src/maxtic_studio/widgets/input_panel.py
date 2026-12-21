@@ -54,7 +54,7 @@ class _DropLineEdit(QLineEdit):
 
     def dragEnterEvent(self, event: QDragEnterEvent):
         urls = event.mimeData().urls() if event.mimeData().hasUrls() else []
-        path = urls[0].toLocalFile() if urls else ""
+        path = os.path.normpath(urls[0].toLocalFile()) if urls and urls[0].toLocalFile() else ""
         if path and self._accepts(path):
             self.setToolTip("")
             event.acceptProposedAction()
@@ -64,7 +64,9 @@ class _DropLineEdit(QLineEdit):
 
     def dropEvent(self, event: QDropEvent):
         urls = event.mimeData().urls() if event.mimeData().hasUrls() else []
-        path = urls[0].toLocalFile() if urls else ""
+        # QUrl.toLocalFile() 在 Windows 上给的是正斜杠路径；normpath 统一成与文件对话框
+        # 一致的本地分隔符（Qt 接受两者，但字段里保留反斜杠更符合 Windows 用户预期）。
+        path = os.path.normpath(urls[0].toLocalFile()) if urls and urls[0].toLocalFile() else ""
         if path and self._accepts(path):
             self.setText(path)
             self.setToolTip("")

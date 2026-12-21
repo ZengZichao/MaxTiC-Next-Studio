@@ -50,7 +50,7 @@ try:
     from make_app_icon import build_icns, build_ico
 except Exception as exc:  # 无 Qt：出无图标包而不是失败
     build_icns = build_ico = None  # type: ignore[assignment]
-    print(f"[spec] 未能加载图标生成器，改用默认图标：{exc}")
+    print(f"[spec] could not load icon generator; using default icon: {exc}")
 
 if IS_MAC and build_icns is not None:
     try:
@@ -63,14 +63,14 @@ if IS_MAC and build_icns is not None:
             ICNS_NAME = os.path.basename(_icon_built)
             datas.append((_icon_built, "."))  # 目标写 "."：否则 PyInstaller 会把它当成子目录
     except Exception as exc:  # 无 iconutil / 无 Qt：出无图标包而不是失败
-        print(f"[spec] 未能生成 .icns，改用默认图标：{exc}")
+        print(f"[spec] could not generate .icns; using default icon: {exc}")
 elif IS_WIN and build_ico is not None:
     try:
         _ico_built = build_ico(str(ROOT / "build" / "maxtic-studio.ico"))
         if _ico_built.endswith(".ico") and os.path.isfile(_ico_built):
             ICO_PATH = _ico_built
     except Exception as exc:
-        print(f"[spec] 未能生成 .ico，改用默认图标：{exc}")
+        print(f"[spec] could not generate .ico; using default icon: {exc}")
 
 a = Analysis(
     [str(ROOT / "packaging" / "studio_entry.py")],
